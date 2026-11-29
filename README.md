@@ -18,7 +18,100 @@ Real-time card-fraud risk platform: every transaction is scored by a calibrated 
 _TODO (P1)_
 
 ## 2. Machine learning
-_TODO (P2)_
+
+Cette section présente les résultats Data Science enregistrés, leurs protocoles et leurs limites. La [spécification](docs/specs/Architecture_Plateforme_FinTech_MLOps_1.pdf), §10.4 (« Planning », page imprimée 72 / 74), prévoit les cinq volets ci-dessous et leur synthèse dans le README ; ce planning ne constitue pas une preuve de validation des résultats.
+
+### 2.1 Données, analyse exploratoire et prétraitement
+
+Sparkov est un jeu **synthétique** de transactions par carte. L'analyse exploratoire et la préparation sont documentées dans les notebooks [EDA](ml/notebooks/01_eda_sparkov.ipynb) et [prétraitement](ml/notebooks/02_preprocessing_sparkov.ipynb). Les CSV et les prédictions individuelles restent hors Git.
+
+Le protocole distingue trois zones chronologiques de `fraudTrain.csv` : **70 % développement, 15 % calibration des probabilités, 15 % calibration conforme**. Le fichier final séparé `fraudTest.csv` est désormais consommé ; il ne constitue plus une réserve indépendante disponible pour de nouveaux choix.
+
+Le prétraitement est intégré au modèle et reçoit les champs bruts du contrat (D13). Il est ajusté sur les observations naturelles du train, avant le sous-échantillonnage du **train uniquement** à une fraude pour dix légitimes. La validation conserve sa distribution naturelle. La correction d'a priori utilise un coefficient `beta` calculé sur le train ; celui du candidat final est **0,05673917595792371**. Le modèle est sans agrégations historiques client (D17). `gender` et l'âge à la transaction restent des features (D18), avec l'audit descriptif présenté plus bas.
+
+Sources : [protocole interne et séparation des zones](docs/issue24_internal_protocol.md), [handoff du benchmark](docs/handoff_issue22.md), [revue de calibration](docs/issue24_results_review.md) et [décisions D13/D17/D18](docs/decisions.md).
+
+### 2.2 Recherche et benchmark des cinq modèles
+
+La recherche Optuna utilise les premiers 20 % du développement ; le benchmark porte sur les 80 % suivants, disjoints. Les paramètres sont ensuite figés dans [best_params.json](configs/best_params.json). Le [handoff du benchmark](docs/handoff_issue22.md) consigne 30 essais par modèle, seed 42 et validation interne chronologique.
+
+Le benchmark compare les cinq modèles sur **10 répétitions de 5 plis stratifiés**, partagés entre modèles (seeds 0 à 9), soit 250 scores de plis. Prétraitement, sous-échantillonnage, correction du prior et choix du seuil F1 sont internes au train de chaque pli. Les 10 moyennes de répétition sont les unités de l'analyse statistique, **pas 50 plis indépendants**.
+
+| Modèle | PR-AUC moyenne de développement | IC bootstrap 95 % |
+|---|---:|---|
+| Régression logistique | 0,369704 | [0,369183 ; 0,370323] |
+| Random Forest | 0,867540 | [0,866320 ; 0,868717] |
+| XGBoost | 0,893470 | [0,891662 ; 0,895252] |
+| SVM avec approximation Nyström | 0,359026 | [0,355968 ; 0,361978] |
+| MLP | 0,691750 | [0,676029 ; 0,706462] |
+
+Source des chiffres : [rapport statistique](results/stats/stats_report.md), avec [résultats JSON](results/stats/results.json). Ces scores CV ne sont pas des scores du test final. Les plis sont stratifiés aléatoirement, non chronologiques ni groupés par carte : les cartes partagées et les répétitions corrélées limitent la portée des conclusions.
+
+### 2.3 Validation statistique et choix provisoire
+
+La PR-AUC est la métrique confirmatoire ; ROC-AUC, Brier et les autres métriques sont secondaires et exploratoires. Friedman donne **χ² = 40, p = 4,32842 × 10⁻⁸** sur les dix répétitions. Les comparaisons appariées Wilcoxon sont corrigées par Holm. Face à Random Forest, XGBoost gagne **0,025930** de PR-AUC moyenne, IC 95 % **[0,023695 ; 0,028122]**, p ajustée **0,01953125**. La correction de Nadeau–Bengio est une analyse de sensibilité ; la barre de différence critique de Nemenyi est descriptive.
+
+XGBoost est retenu comme **candidat provisoire**. Le seuil d'effet de 0,01 a été décidé **post hoc** (D45), après observation du benchmark : il n'est pas présenté comme pré-enregistré. La sélection statistique ne vaut pas promotion en production. Sources : [rapport et figure statistique](results/stats/stats_report.md), [D45](docs/decisions.md).
+
+### 2.4 Calibration, prédiction conforme Mondrian et alpha
+
+Après correction du prior, les calibrateurs sigmoïde (Platt) et isotonique sont ajustés sur la première moitié chronologique de la zone de calibration des probabilités puis comparés sur l'autre moitié, sans réajustement sur la comparaison. La [revue historique de calibration](docs/issue24_results_review.md) rapporte :
+
+| Probabilités comparées sur la moitié de comparaison | Brier (plus faible = meilleur) |
+|---|---:|
+| Avant calibration, après correction du prior | 0,0016056284 |
+| Sigmoïde, retenue sur le Brier | 0,0013913715 |
+| Isotonique | 0,0014322828 |
+
+Ces chiffres concernent la calibration interne, pas D48. Les fractions internes 50/50 et 50/25/25 ont été précisées **post hoc** (D46). Dans la zone conforme, la première moitié ajuste les quantiles par classe ; le quart suivant choisit le plus petit alpha admissible sur le taux de revue, sans labels ; le dernier quart, déjà consulté, reste exploratoire. La grille étendue `{0.01, 0.02, 0.03, 0.05, 0.10}` et la capacité de revue ≤ 2 % sont consignées comme choix post hoc en D44. **Alpha final = 0,02**, désormais figé avec le candidat, le calibrateur et les seuils.
+
+La prédiction conforme Mondrian construit un ensemble par classe, avec un quantile de rang `ceil((n_c + 1) * (1 - alpha))`. La couverture théorique par classe suppose l'échangeabilité ; elle n'est pas une garantie inconditionnelle sur une période future ou des cartes dépendantes.
+
+| Ensemble prédit | Décision opérationnelle |
+|---|---|
+| `[0]` | Approuver |
+| `[1]` | Bloquer |
+| `[]` ou `[0, 1]` | Revue humaine |
+
+Sources : [protocole interne](docs/issue24_internal_protocol.md), [D44/D46](docs/decisions.md) et [protocole d'équité](docs/fairness_protocol.md).
+
+### 2.5 D48 : résultats mesurés et coût des décisions
+
+**D48 est une seconde mesure post hoc, non indépendante : le test final a été lu deux fois, les 10 et 22 novembre. Aucune nouvelle sélection, aucun réglage et aucune promotion automatique ne découlent de ces résultats.**
+
+Le [rapport D48 mergé](docs/d48_results.md) documente **555 719 transactions**, dont **2 145 fraudes** et **553 574 légitimes**. Ses IC sont des percentiles bootstrap 95 %, avec **10 000 tirages, seed 42** :
+
+| Mesure | Résultat [IC 95 %] |
+|---|---|
+| PR-AUC | 0,875502 [0,863777 ; 0,886656] |
+| ROC-AUC | 0,997504 [0,996873 ; 0,998038] |
+| Couverture légitimes | 97,96 % [97,92 ; 97,99] |
+| Couverture fraudes | 96,13 % [95,30 ; 96,92] |
+| Fraudes interceptées (blocage + revue) | 97,20 % [96,48 ; 97,87] |
+| Revue humaine | 0,69 % [0,67 ; 0,71] |
+| Erreur automatique | 1,37 % [1,34 ; 1,40] |
+
+Les blocages comprennent **7 506 légitimes pour 2 062 fraudes** : **3,64 pour 1**, soit une précision des blocages de **21,55 %**. **60 fraudes** sont approuvées automatiquement, soit **2,80 %** des fraudes. Ces coûts opérationnels accompagnent les AUC ; ils ne doivent pas être masqués par la seule performance de classement. Source et recomptage : [résultats D48](docs/d48_results.md).
+
+### 2.6 Équité : genre et tranches d'âge
+
+L'audit compare `F`/`M` et six tranches d'âge révolu à la transaction : **0–25, 26–35, 36–45, 46–55, 56–65 et 66–120 ans**. Il publie les effectifs, quatre taux opérationnels (fraudes bloquées, fraudes interceptées, légitimes bloqués, revue), leurs IC et les écarts absolus. Les [tableaux ci-dessous](#limites-éthiques-et-audit-déquité) reprennent les résultats du [rapport D48](docs/d48_results.md).
+
+Le blocage automatique des fraudes est de **94,42 % pour F contre 98,17 % pour M** : écart absolu **3,75 points**, IC 95 % **[2,19 ; 5,32]**. Le blocage des légitimes est de **1,60 % contre 1,06 %**. Les causes ne sont pas établies ; `gender` et `age` sont eux-mêmes des features. Les **60 écarts d'âge sont exploratoires, sans correction des comparaisons multiples**. Les IC supposent des transactions indépendantes malgré les cartes répétées ; les faibles effectifs limitent la précision. Un dénominateur nul donne `N/A (undefined)` dans le rapport et `null` dans le JSON. Aucun minimum numérique d'effectif ni seuil binaire d'équité n'est approuvé.
+
+Le [protocole d'équité](docs/fairness_protocol.md) fixe ces règles. [D52](docs/decisions.md#d52--équité--constat-conservation-du-modèle-surveillance) propose la conservation sans réglage et une surveillance hors ligne ; **son texte attend encore la validation écrite de P1/P2**. Les alertes proposées ne sont donc pas des critères d'acceptation approuvés. Toute remédiation devra être développée sur le développement et évaluée sur des **données nouvelles**, sous protocole pré-enregistré ; le test final consommé ne sera pas réutilisé pour la valider.
+
+### 2.7 Provenance, parité et passage au MLOps
+
+Le candidat figé a pour SHA-256 `aa1565caf7fed3af833a5613fd76416b6489c9a9f31ee8c523d65e5d9113da33`. Le [protocole final](docs/final_evaluation_protocol.md) conserve l'empreinte `b0bfaf9ba5b9c3b40dc91c52d34281227846fce4d11b24ff6bf9a166550adc24`. Le [rapport D48](docs/d48_results.md) relie les hashes de source, prédictions, manifestes et journal au script de reprise `2e1f761` ; `code_revision=14f2de7` est le HEAD antérieur, pas la version du script ayant reconstruit les métriques. [D51](docs/decisions.md#d51--résolution-dune-exécution-d48-interrompue) documente la reprise depuis les prédictions sauvegardées, sans réinférence.
+
+Le flux sépare le [précontrôle local](ml/scripts/d48_preflight.py), le [contrôle Registry](ml/scripts/registry_preflight.py), l'évaluateur final et l'[audit des prédictions sauvegardées](ml/fairness/audit.py). Le pipeline consomme les artefacts vérifiés (Option B), pas une nouvelle mesure du test. `artifact_manifest.json` décrit l'évaluation ; `manifest_d48.json` décrit l'audit et ne le remplace pas.
+
+La correction de parité batch/unitaire de la PR #134 est mergée. La [référence de 100 cas](ml/tests/fixtures/reference_100_synthetic.json) est **synthétique, stratifiée, non représentative** : 34 `[0]`, 35 `[1]`, 31 `[]`. Elle teste le contrat et la parité ; elle ne permet aucun taux de performance ou d'équité. Modifier le code du dépôt ne prouve pas que le code embarqué dans une version Registry déjà servie a été remplacé : le déploiement et son smoke doivent être vérifiés séparément.
+
+Limites de validation encore visibles dans les sources mergées : le rapport D48 marque `registry_smoke=UNVERIFIED` et `promotion_ready=false` ; la porte de non-régression compare au **LogReg CV de développement 0,36970357094266615**, pas à une évaluation de même périmètre ; la couverture fraude 0,961305 ne dépasse son plancher 0,96 que de 0,001305 et son IC contient ce plancher. D52 ne régularise pas l'alias `champion` déplacé le 27 novembre sans accord écrit. La promotion et son acceptation restent distinctes du livrable scientifique.
+
+Pour la transmission, consulter le [rapport D48](docs/d48_results.md), les [décisions D51/D52/D53](docs/decisions.md), le [handoff du benchmark](docs/handoff_issue22.md) et le [runbook de promotion/rollback](docs/model-promotion-runbook.md). `docs/handoff_d48.md` n'est pas présent dans la base mergée utilisée ici ; son acceptation finale n'est pas déclarée acquise. D53 reste une proposition non implémentée et n'autorise aucune relance de D48.
 
 ## 3. MLOps and model serving
 
@@ -179,27 +272,29 @@ comparaisons sont descriptives, sans verdict binaire d'équité ni retouche
 ultérieure du modèle. XGBoost reste provisoire, sans promotion automatique.
 
 <!-- BEGIN FAIRNESS RESULTS -->
-**Résultats réels en attente.** Aucun chiffre d'équité synthétique ne doit être
-présenté comme une mesure finale. Les artefacts réels doivent être fournis et vérifiés.
-
-Run MLflow : **à compléter**. D48 est une seconde mesure post hoc non indépendante.
+**D48 — seconde mesure post hoc, non indépendante.** Run MLflow de publication : `e0adc3e7bee847648199f57a5b15de41`. Alpha = 0,02 ; bootstrap transactionnel : 10 000 tirages, seed 42, IC percentile 95 %.
 
 | Attribut | Groupe | N | Fraudes | Légitimes | Fraudes bloquées [IC 95 %] | Fraudes interceptées [IC 95 %] | Légitimes bloqués [IC 95 %] | Revue [IC 95 %] |
 |---|---|---:|---:|---:|---|---|---|---|
-| Genre | F | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Genre | M | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 0–25 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 26–35 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 36–45 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 46–55 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 56–65 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 66–120 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Genre | F | 304 886 | 1164 | 303 722 | 94.42 % [93.04 % ; 95.71 %] | 95.96 % [94.77 % ; 97.08 %] | 1.60 % [1.55 % ; 1.64 %] | 0.84 % [0.80 % ; 0.87 %] |
+| Genre | M | 250 833 | 981 | 249 852 | 98.17 % [97.28 % ; 98.95 %] | 98.67 % [97.91 % ; 99.32 %] | 1.06 % [1.02 % ; 1.10 %] | 0.51 % [0.49 % ; 0.54 %] |
+| Âge | 0-25 | 54 029 | 220 | 53 809 | 98.64 % [96.86 % ; 100.00 %] | 98.64 % [96.86 % ; 100.00 %] | 1.78 % [1.67 % ; 1.89 %] | 0.79 % [0.71 % ; 0.86 %] |
+| Âge | 26-35 | 122 790 | 410 | 122 380 | 94.39 % [92.01 % ; 96.53 %] | 95.12 % [92.88 % ; 97.12 %] | 1.46 % [1.40 % ; 1.53 %] | 0.70 % [0.66 % ; 0.75 %] |
+| Âge | 36-45 | 116 926 | 364 | 116 562 | 96.70 % [94.72 % ; 98.37 %] | 97.80 % [96.12 % ; 99.17 %] | 1.34 % [1.28 % ; 1.41 %] | 0.69 % [0.65 % ; 0.74 %] |
+| Âge | 46-55 | 109 372 | 424 | 108 948 | 95.28 % [93.23 % ; 97.22 %] | 96.93 % [95.22 % ; 98.47 %] | 1.47 % [1.40 % ; 1.55 %] | 0.75 % [0.70 % ; 0.80 %] |
+| Âge | 56-65 | 69 615 | 341 | 69 274 | 95.60 % [93.31 % ; 97.67 %] | 97.07 % [95.15 % ; 98.75 %] | 1.00 % [0.93 % ; 1.08 %] | 0.57 % [0.52 % ; 0.63 %] |
+| Âge | 66-120 | 82 987 | 386 | 82 601 | 97.41 % [95.70 % ; 98.90 %] | 98.45 % [97.11 % ; 99.51 %] | 1.08 % [1.01 % ; 1.15 %] | 0.63 % [0.58 % ; 0.68 %] |
 
-| Comparaison | Métrique | Écart absolu | IC 95 % | Réplications valides |
-|---|---|---|---|---|
-| Groupes à compléter | À compléter | À compléter | À compléter | À compléter |
+Les écarts ci-dessous sont absolus, en points de pourcentage ; IC percentile 95 %, sans correction des comparaisons multiples.
 
-Signaler les valeurs indéfinies et petits effectifs ; ne tirer aucun verdict binaire.
+| Attribut | Groupes | Métrique | Écart absolu [IC 95 %] | Réplications valides |
+|---|---|---|---|---:|
+| Genre | F / M | Fraudes bloquées | 3.75 pp [2.19 pp ; 5.32 pp] | 10000 / 10000 |
+| Genre | F / M | Fraudes interceptées | 2.71 pp [1.37 pp ; 4.08 pp] | 10000 / 10000 |
+| Genre | F / M | Légitimes bloqués | 0.53 pp [0.47 pp ; 0.59 pp] | 10000 / 10000 |
+| Genre | F / M | Revue | 0.32 pp [0.28 pp ; 0.36 pp] | 10000 / 10000 |
+
+Les 60 écarts d’âge, leurs IC et les effectifs sont publiés dans le [rapport D48](docs/d48_results.md). Comparaisons exploratoires, sans correction de multiplicité. Les estimations sont définies dans ces groupes ; les métriques indéfinies seraient affichées `N/A (undefined)`. Les effectifs de fraudes par âge vont de 220 à 424 ; une borne à 100 % ne prouve pas une absence de disparité.
 <!-- END FAIRNESS RESULTS -->
 
 `evaluate_final_candidate.py` reste le seul lecteur et exécuteur de
