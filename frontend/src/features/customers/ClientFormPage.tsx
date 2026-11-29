@@ -55,7 +55,7 @@ function validate(f: FormState, isEdit: boolean) {
   else if (Math.abs(Number(f.latitude)) > 90) errors.latitude = 'Entre -90 et 90';
   if (!f.longitude.trim()) errors.longitude = 'Champ obligatoire';
   else if (Math.abs(Number(f.longitude)) > 180) errors.longitude = 'Entre -180 et 180';
-  if (!isEdit && !/^\d{12,19}$/.test(f.cardNumber)) errors.cardNumber = '12 à 19 chiffres';
+  if (!isEdit && !/^\d{11,19}$/.test(f.cardNumber)) errors.cardNumber = '12 à 19 chiffres';
   return errors;
 }
 
@@ -142,15 +142,15 @@ export function ClientFormPage() {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         gender: form.gender,
-        birthDate: form.birthDate,
-        profession: form.profession.trim(),
+        dob: form.birthDate,
+        job: form.profession.trim(),
         street: form.street.trim(),
         city: form.city.trim(),
         state: form.state.trim().toUpperCase(),
-        zipCode: form.zipCode.trim(),
-        cityPopulation: Number(form.cityPopulation),
-        latitude: Number(form.latitude),
-        longitude: Number(form.longitude),
+        zip: form.zipCode.trim(),
+        cityPop: Number(form.cityPopulation),
+        lat: Number(form.latitude),
+        long: Number(form.longitude),
       };
       if (isEdit && id) await customersApi.update(id, payload);
       else await customersApi.create({ ...payload, cardNumber: form.cardNumber });
