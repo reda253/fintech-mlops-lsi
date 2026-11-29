@@ -12,13 +12,15 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableConfigurationProperties(TransactionProperties.class)
 public class TransactionConfig {
 
+    private static final String TRANSACTIONS = "/api/v1/transactions";
+    private static final String TRANSACTIONS_ALL = TRANSACTIONS + "/**";
+
     /** Role matrix (contracts/gateway-routes.md): create = SIMULATEUR; read = ADMIN, ANALYSTE. */
     @Bean
     AuthorizationRules transactionRules() {
         return rules -> rules
-                .requestMatchers(HttpMethod.POST, "/api/v1/transactions").hasRole("SIMULATEUR")
-                .requestMatchers(HttpMethod.GET, "/api/v1/transactions", "/api/v1/transactions/**")
-                .hasAnyRole("ADMIN", "ANALYSTE")
-                .requestMatchers("/api/v1/transactions", "/api/v1/transactions/**").denyAll();
+                .requestMatchers(HttpMethod.POST, TRANSACTIONS).hasRole("SIMULATEUR")
+                .requestMatchers(HttpMethod.GET, TRANSACTIONS, TRANSACTIONS_ALL).hasAnyRole("ADMIN", "ANALYSTE")
+                .requestMatchers(TRANSACTIONS, TRANSACTIONS_ALL).denyAll();
     }
 }

@@ -171,7 +171,7 @@ class TransactionApiTest {
         List<Map<String, Object>> events = jdbc.queryForList(
                 "SELECT event_type, payload::text AS payload FROM outbox_events");
         assertThat(events).singleElement().satisfies(event -> {
-            assertThat(event.get("event_type")).isEqualTo(eventType);
+            assertThat(event).containsEntry("event_type", eventType);
             String payload = (String) event.get("payload");
             assertThat(JsonPath.<String>read(payload, "$.correlationId")).isEqualTo(correlationId);
             assertThat(JsonPath.<String>read(payload, "$.payload.status")).isEqualTo(status);

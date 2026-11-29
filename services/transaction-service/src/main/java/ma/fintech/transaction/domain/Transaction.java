@@ -114,7 +114,11 @@ public class Transaction {
     protected Transaction() {
     }
 
-    /** A new transaction, {@code EN_ATTENTE} until risk-service has assessed it. */
+    /**
+     * A new transaction, {@code EN_ATTENTE} until risk-service has assessed it. One parameter per
+     * immutable column of the row, on purpose: no half-built transaction can exist.
+     */
+    @SuppressWarnings("java:S107")
     public static Transaction pending(String transNum, UUID customerId, String cardLast4, LocalDateTime transDateTime,
                                       BigDecimal amount, String category, String merchant, double merchLat,
                                       double merchLong, UUID correlationId) {

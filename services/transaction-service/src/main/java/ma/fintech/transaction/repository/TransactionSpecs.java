@@ -24,8 +24,8 @@ public final class TransactionSpecs {
                                                       LocalDateTime to, BigDecimal minAmount, BigDecimal maxAmount) {
         // Spring Data 4 rejects null parts, so absent filters are dropped; none left = every transaction.
         return Specification.allOf(Stream.<Specification<Transaction>>of(
-                        status == null ? null : equal("status", status),
-                        customerId == null ? null : equal("customerId", customerId),
+                        status == null ? null : attributeIs("status", status),
+                        customerId == null ? null : attributeIs("customerId", customerId),
                         from == null ? null : (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("transDateTime"), from),
                         to == null ? null : (root, query, cb) -> cb.lessThan(root.get("transDateTime"), to),
                         minAmount == null ? null : (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("amount"), minAmount),
@@ -34,7 +34,7 @@ public final class TransactionSpecs {
                 .toList());
     }
 
-    private static Specification<Transaction> equal(String attribute, Object value) {
+    private static Specification<Transaction> attributeIs(String attribute, Object value) {
         return (root, query, cb) -> cb.equal(root.get(attribute), value);
     }
 }

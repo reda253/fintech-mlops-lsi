@@ -35,7 +35,7 @@ final class TransactionDtos {
     /** Raw Sparkov fields. Features are computed by the model pipeline (D13), not here. */
     record CreateTransactionRequest(
             @NotBlank @Size(max = 64) String transNum,
-            @NotNull @Pattern(regexp = "^[0-9]{11,19}$") String cardNumber,
+            @NotNull @Pattern(regexp = "^\\d{11,19}$") String cardNumber,
             @NotNull LocalDateTime transDateTime,
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 10, fraction = 2) BigDecimal amount,
             @NotNull @Pattern(regexp = CATEGORY) String category,
