@@ -1,0 +1,327 @@
+# Prometheus Recording Rules (§8.3) and Alert Rules (§8.5)
+# Issue #51 — 9 Grafana dashboards + Discord alerts + runbooks
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: fintech-mlops-rules
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: fintech-mlops
+    release: prometheus
+spec:
+  groups:
+    # =========================================================================
+    # §8.3 — Règles d'enregistrement (Recording Rules)
+    # =========================================================================
+    - name: fintech.recording.rules
+      interval: 15s
+      rules:
+        - record: app:http_requests:rate1m
+          expr: |
+            sum by (application) (
+              rate(http_server_requests_seconds_count[1m])
+            )
+            or
+            sum by (job) (
+              rate(http_requests_total[1m])
+            )
+
+        - record: app:http_errors:ratio1m
+          expr: |
+            sum by (application) (
+              rate(http_server_requests_seconds_count{status=~"5.."}[1m])
+            )
+            /
+            clamp_min(
+              sum by (application) (
+                rate(http_server_requests_seconds_count[1m])
+              ),
+              1e-6
+            )
+
+        - record: app:http_latency:p95_1m
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (application, le) (
+                rate(http_server_requests_seconds_bucket[1m])
+              )
+            )
+
+        - record: ml:review_rate:10m
+          expr: |
+            sum(rate(ml_predictions_total{uncertainty_level="ELEVEE"}[10m]))
+            /
+            clamp_min(sum(rate(ml_predictions_total[10m])), 1e-6)
+
+        - record: ml:inference_latency:p95_1m
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(ml_inference_duration_seconds_bucket[1m])
+              )
+            )
+
+        - record: risk:conformal_coverage:30m
+          expr: |
+            sum by (class) (rate(risk_conformal_covered_total[30m]))
+            /
+            clamp_min(sum by (class) (rate(risk_conformal_evaluated_total[30m])), 1e-6)
+
+        - record: risk:precision:30m
+          expr: |
+            sum(rate(risk_confusion_matrix_total{outcome="TP"}[30m]))
+            /
+            clamp_min(
+              sum(rate(risk_confusion_matrix_total{outcome=~"TP|FP"}[30m])),
+              1e-6
+            )
+
+        - record: risk:recall:30m
+          expr: |
+            sum(rate(risk_confusion_matrix_total{outcome="TP"}[30m]))
+            /
+            clamp_min(
+              sum(rate(risk_confusion_matrix_total{outcome=~"TP|FN"}[30m])),
+              1e-6
+            )
+
+    # =========================================================================
+    # §8.5 — Alertes exigées par le sujet (6 alertes principales)
+    # =========================================================================
+    - name: fintech.subject.alerts
+      interval: 15s
+      rules:
+        - alert: HighContainerCpuUsage
+          expr: |
+            (
+              sum by (namespace, pod, container) (
+                rate(container_cpu_usage_seconds_total{namespace=~"fintech|ml", container!=""}[2m])
+              )
+              /
+              sum by (namespace, pod, container) (
+                kube_pod_container_resource_limits{namespace=~"fintech|ml", resource="cpu"}
+              )
+            ) > 0.80
+          for: 2m
+          labels:
+            severity: warning
+            application: "{{ $labels.container }}"
+          annotations:
+            summary: "CPU > 80 % sur {{ $labels.pod }} ({{ $labels.namespace }})"
+            description: "Le conteneur {{ $labels.container }} consomme {{ $value | humanizePercentage }} de sa limite CPU depuis plus de 2 minutes (l'HPA à 70 % ne suffit plus)."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-04-load-scalability"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/cpu-high.md"
+
+        - alert: HighGatewayResponseLatency
+          expr: |
+            app:http_latency:p95_1m{application="api-gateway"} > 2
+          for: 2m
+          labels:
+            severity: warning
+            application: api-gateway
+          annotations:
+            summary: "Temps de réponse p95 > 2 s sur api-gateway"
+            description: "Le p95 de latence HTTP sur api-gateway atteint {{ $value | humanizeDuration }} (seuil SLA : 2 s)."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-02-microservices-red"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md"
+
+        - alert: HighGatewayErrorRate
+          expr: |
+            app:http_errors:ratio1m{application="api-gateway"} > 0.05
+          for: 2m
+          labels:
+            severity: critical
+            application: api-gateway
+          annotations:
+            summary: "Taux d'erreur HTTP 5xx > 5 % sur api-gateway"
+            description: "La proportion d'erreurs 5xx sur api-gateway est de {{ $value | humanizePercentage }} depuis 2 minutes."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-09-errors-alerts"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md"
+
+        - alert: HighMlUncertaintyReviewRate
+          expr: |
+            ml:review_rate:10m > 0.05
+          for: 10m
+          labels:
+            severity: warning
+            application: ml-service
+          annotations:
+            summary: "Incertitude ML élevée -> file de revue humaine > 5 %"
+            description: "La part des transactions incertaines ({0,1} ou vides) est de {{ $value | humanizePercentage }} sur 10 min (attendu <= 2 %). Dérive probable."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-08-prediction-uncertainty"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/ml-uncertainty-and-coverage.md"
+
+        - alert: KubernetesPodCrashOrNotReady
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace=~"fintech|ml|data"}[5m]) > 0
+            or
+            kube_pod_status_ready{namespace=~"fintech|ml|data", condition="true"} == 0
+          for: 1m
+          labels:
+            severity: warning
+            application: "{{ $labels.pod }}"
+          annotations:
+            summary: "Panne ou redémarrage du pod {{ $labels.pod }} ({{ $labels.namespace }})"
+            description: "Le pod {{ $labels.pod }} dans {{ $labels.namespace }} a redémarré ou est non prêt depuis plus d'une minute."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-05-high-availability"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"
+
+        - alert: ServiceUnavailable
+          expr: |
+            kube_deployment_status_replicas_available{namespace=~"fintech|ml|data"} == 0
+            or
+            probe_success{job="fintech-http-blackbox"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            application: "{{ $labels.deployment }}"
+          annotations:
+            summary: "Service indisponible : {{ $labels.deployment }} ({{ $labels.namespace }})"
+            description: "Aucun pod disponible ou sonde HTTP blackbox en échec depuis plus d'une minute."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-01-system-health"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"
+
+    # =========================================================================
+    # §8.5 — Alertes supplémentaires de la plateforme (10 alertes)
+    # =========================================================================
+    - name: fintech.platform.alerts
+      interval: 15s
+      rules:
+        - alert: HpaMaxedOut
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace=~"fintech|ml"}
+            >=
+            kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"fintech|ml"}
+          for: 5m
+          labels:
+            severity: warning
+            application: "{{ $labels.horizontalpodautoscaler }}"
+          annotations:
+            summary: "HPA au maximum pour {{ $labels.horizontalpodautoscaler }}"
+            description: "Le nombre de replicas a atteint le plafond max_replicas pendant 5 minutes."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-04-load-scalability"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/cpu-high.md"
+
+        - alert: CircuitBreakerOpen
+          expr: |
+            resilience4j_circuitbreaker_state{state="open"} == 1
+          for: 1m
+          labels:
+            severity: warning
+            application: "{{ $labels.application }}"
+          annotations:
+            summary: "Circuit breaker ouvert ({{ $labels.name }})"
+            description: "Le circuit breaker {{ $labels.name }} sur {{ $labels.application }} est à l'état OPEN (mode fail-safe activé)."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-02-microservices-red"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"
+
+        - alert: OutboxBacklogHigh
+          expr: |
+            outbox_pending > 100
+          for: 2m
+          labels:
+            severity: warning
+            application: "{{ $labels.application }}"
+          annotations:
+            summary: "Outbox en retard (outbox_pending > 100)"
+            description: "{{ $value }} événements attendent dans la table transactionnelle outbox depuis 2 minutes."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-05-high-availability"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"
+
+        - alert: RabbitMqDlqMessagesPresent
+          expr: |
+            rabbitmq_queue_messages{queue=~".*dlq.*"} >= 1
+          for: 1m
+          labels:
+            severity: warning
+            application: rabbitmq
+          annotations:
+            summary: "Messages présents en DLQ RabbitMQ ({{ $labels.queue }})"
+            description: "La file Dead-Letter {{ $labels.queue }} contient {{ $value }} message(s) non traités."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-09-errors-alerts"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"
+
+        - alert: ConformalCoverageDrop
+          expr: |
+            risk:conformal_coverage:30m < 0.90
+          for: 5m
+          labels:
+            severity: critical
+            application: risk-service
+          annotations:
+            summary: "Couverture conforme en baisse (< (1 - alpha) - 0,05)"
+            description: "La couverture conforme mesurée ({{ $value | humanizePercentage }}) est descendue sous 90 % (cible 1 - alpha = 95 %)."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-08-prediction-uncertainty"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/ml-uncertainty-and-coverage.md"
+
+        - alert: MlModelNotLoaded
+          expr: |
+            kube_deployment_status_replicas_available{namespace="ml", deployment="ml-service"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            application: ml-service
+          annotations:
+            summary: "Modèle ML non chargé (aucun pod ml-service prêt)"
+            description: "Aucun pod ml-service n'a validé sa sonde readiness (/health/ready)."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-06-ml-inference"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"
+
+        - alert: HighMlInferenceLatency
+          expr: |
+            ml:inference_latency:p95_1m > 0.050
+          for: 5m
+          labels:
+            severity: warning
+            application: ml-service
+          annotations:
+            summary: "Latence d'inférence ML p95 > 50 ms"
+            description: "Le p95 d'inférence du modèle atteint {{ $value | humanizeDuration }} depuis 5 minutes."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-06-ml-inference"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md"
+
+        - alert: ArgoCdApplicationDegraded
+          expr: |
+            argocd_app_info{health_status="Degraded"} == 1
+          for: 1m
+          labels:
+            severity: critical
+            application: argocd
+          annotations:
+            summary: "Déploiement Argo CD en échec ({{ $labels.name }})"
+            description: "L'application GitOps {{ $labels.name }} est à l'état Degraded."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-09-errors-alerts"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"
+
+        - alert: KubernetesNodeNotReady
+          expr: |
+            kube_node_status_condition{condition="Ready", status="true"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            application: "{{ $labels.node }}"
+          annotations:
+            summary: "Nœud Kubernetes NotReady ({{ $labels.node }})"
+            description: "Le nœud {{ $labels.node }} est indisponible depuis plus d'une minute."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-03-kubernetes-cluster"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"
+
+        - alert: PersistentVolumeUsageHigh
+          expr: |
+            (
+              kubelet_volume_stats_used_bytes
+              /
+              clamp_min(kubelet_volume_stats_capacity_bytes, 1)
+            ) > 0.80
+          for: 5m
+          labels:
+            severity: warning
+            application: "{{ $labels.persistentvolumeclaim }}"
+          annotations:
+            summary: "Disque PVC > 80 % ({{ $labels.persistentvolumeclaim }})"
+            description: "Le volume persistant {{ $labels.persistentvolumeclaim }} est rempli à {{ $value | humanizePercentage }}."
+            dashboard_url: "https://grafana.fintech.local/d/fintech-03-kubernetes-cluster"
+            runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"

@@ -6,3 +6,5 @@ resources:
   - loki.yaml
   - alloy.yaml
   - servicemonitors.yaml
+  - prometheus-rules.yaml
+  - alertmanager-discord.yaml
