@@ -16,7 +16,7 @@ services:
       RABBITMQ_DEFAULT_PASS: ${TRANSACTION_CI_RABBIT_PASSWORD:?CI password required}
   transaction-service:
     environment:
-      SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "2000"
+      SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT: "2000"
       SPRING_RABBITMQ_CONNECTION_TIMEOUT: "2s"
     ports: !override
       - "127.0.0.1::8083"
