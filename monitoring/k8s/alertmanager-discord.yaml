@@ -1,0 +1,79 @@
+# Alertmanager Discord Routing, Grouping & Inhibition Configuration
+# Spec references: §8.5 (Réduction du bruit & Canal de notification Discord, décisions D22 & D26)
+# Webhooks are stored in SealedSecret "alertmanager-discord-webhooks" (never in plaintext in Git).
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: fintech-discord-routing
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: fintech-mlops
+    release: prometheus
+spec:
+  route:
+    receiver: discord-warning
+    groupBy:
+      - application
+      - severity
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+    routes:
+      - receiver: discord-critical
+        matchers:
+          - name: severity
+            value: critical
+            matchType: "="
+        repeatInterval: 30m
+      - receiver: discord-warning
+        matchers:
+          - name: severity
+            value: warning
+            matchType: "="
+        repeatInterval: 4h
+
+  inhibitRules:
+    # §8.5 Inhibition: When "ServiceUnavailable" is firing for a service,
+    # suppress latency and error rate alerts for that same service.
+    - sourceMatch:
+        - name: alertname
+          value: ServiceUnavailable
+          matchType: "="
+      targetMatch:
+        - name: alertname
+          value: "HighGatewayResponseLatency|HighGatewayErrorRate"
+          matchType: "=~"
+      equal:
+        - application
+
+  receivers:
+    - name: discord-critical
+      discordConfigs:
+        - apiURL:
+            name: alertmanager-discord-webhooks
+            key: discord-critical-webhook-url
+          sendResolved: true
+          title: '🚨 [CRITICAL] {{ .CommonLabels.alertname }} — {{ .CommonLabels.application }}'
+          message: |
+            **Service :** `{{ .CommonLabels.application }}`
+            **Gravité :** `CRITICAL`
+            **Résumé :** {{ .CommonAnnotations.summary }}
+            **Détail :** {{ .CommonAnnotations.description }}
+            **Dashboard Grafana :** {{ .CommonAnnotations.dashboard_url }}
+            **Runbook d'intervention :** {{ .CommonAnnotations.runbook_url }}
+
+    - name: discord-warning
+      discordConfigs:
+        - apiURL:
+            name: alertmanager-discord-webhooks
+            key: discord-warning-webhook-url
+          sendResolved: true
+          title: '⚠️ [WARNING] {{ .CommonLabels.alertname }} — {{ .CommonLabels.application }}'
+          message: |
+            **Service :** `{{ .CommonLabels.application }}`
+            **Gravité :** `WARNING`
+            **Résumé :** {{ .CommonAnnotations.summary }}
+            **Détail :** {{ .CommonAnnotations.description }}
+            **Dashboard Grafana :** {{ .CommonAnnotations.dashboard_url }}
+            **Runbook d'intervention :** {{ .CommonAnnotations.runbook_url }}
