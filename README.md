@@ -111,7 +111,7 @@ La correction de parité batch/unitaire de la PR #134 est mergée. La [référen
 
 Limites de validation encore visibles dans les sources mergées : le rapport D48 marque `registry_smoke=UNVERIFIED` et `promotion_ready=false` ; la porte de non-régression compare au **LogReg CV de développement 0,36970357094266615**, pas à une évaluation de même périmètre ; la couverture fraude 0,961305 ne dépasse son plancher 0,96 que de 0,001305 et son IC contient ce plancher. D52 ne régularise pas l'alias `champion` déplacé le 27 novembre sans accord écrit. La promotion et son acceptation restent distinctes du livrable scientifique.
 
-Pour la transmission, consulter le [rapport D48](docs/d48_results.md), les [décisions D51/D52/D53](docs/decisions.md), le [handoff du benchmark](docs/handoff_issue22.md) et le [runbook de promotion/rollback](docs/model-promotion-runbook.md). `docs/handoff_d48.md` n'est pas présent dans la base mergée utilisée ici ; son acceptation finale n'est pas déclarée acquise. D53 reste une proposition non implémentée et n'autorise aucune relance de D48.
+Pour la transmission, consulter le [rapport D48](docs/d48_results.md), les [décisions D51/D52/D53](docs/decisions.md), le [handoff du benchmark](docs/handoff_issue22.md) et le [runbook de promotion/rollback](docs/model-promotion-runbook.md). Consulter également le [handoff D48](docs/handoff_d48.md) pour l'inventaire complet des empreintes et les points ouverts attribués (son acceptation finale reste distincte du livrable scientifique). D53 reste une proposition non implémentée et n'autorise aucune relance de D48.
 
 ## 3. MLOps and model serving
 
@@ -272,29 +272,27 @@ comparaisons sont descriptives, sans verdict binaire d'équité ni retouche
 ultérieure du modèle. XGBoost reste provisoire, sans promotion automatique.
 
 <!-- BEGIN FAIRNESS RESULTS -->
-**D48 — seconde mesure post hoc, non indépendante.** Run MLflow de publication : `e0adc3e7bee847648199f57a5b15de41`. Alpha = 0,02 ; bootstrap transactionnel : 10 000 tirages, seed 42, IC percentile 95 %.
+**Résultats réels en attente.** Aucun chiffre d'équité synthétique ne doit être
+présenté comme une mesure finale. Les artefacts réels doivent être fournis et vérifiés.
+
+Run MLflow : **à compléter**. D48 est une seconde mesure post hoc non indépendante.
 
 | Attribut | Groupe | N | Fraudes | Légitimes | Fraudes bloquées [IC 95 %] | Fraudes interceptées [IC 95 %] | Légitimes bloqués [IC 95 %] | Revue [IC 95 %] |
 |---|---|---:|---:|---:|---|---|---|---|
-| Genre | F | 304 886 | 1164 | 303 722 | 94.42 % [93.04 % ; 95.71 %] | 95.96 % [94.77 % ; 97.08 %] | 1.60 % [1.55 % ; 1.64 %] | 0.84 % [0.80 % ; 0.87 %] |
-| Genre | M | 250 833 | 981 | 249 852 | 98.17 % [97.28 % ; 98.95 %] | 98.67 % [97.91 % ; 99.32 %] | 1.06 % [1.02 % ; 1.10 %] | 0.51 % [0.49 % ; 0.54 %] |
-| Âge | 0-25 | 54 029 | 220 | 53 809 | 98.64 % [96.86 % ; 100.00 %] | 98.64 % [96.86 % ; 100.00 %] | 1.78 % [1.67 % ; 1.89 %] | 0.79 % [0.71 % ; 0.86 %] |
-| Âge | 26-35 | 122 790 | 410 | 122 380 | 94.39 % [92.01 % ; 96.53 %] | 95.12 % [92.88 % ; 97.12 %] | 1.46 % [1.40 % ; 1.53 %] | 0.70 % [0.66 % ; 0.75 %] |
-| Âge | 36-45 | 116 926 | 364 | 116 562 | 96.70 % [94.72 % ; 98.37 %] | 97.80 % [96.12 % ; 99.17 %] | 1.34 % [1.28 % ; 1.41 %] | 0.69 % [0.65 % ; 0.74 %] |
-| Âge | 46-55 | 109 372 | 424 | 108 948 | 95.28 % [93.23 % ; 97.22 %] | 96.93 % [95.22 % ; 98.47 %] | 1.47 % [1.40 % ; 1.55 %] | 0.75 % [0.70 % ; 0.80 %] |
-| Âge | 56-65 | 69 615 | 341 | 69 274 | 95.60 % [93.31 % ; 97.67 %] | 97.07 % [95.15 % ; 98.75 %] | 1.00 % [0.93 % ; 1.08 %] | 0.57 % [0.52 % ; 0.63 %] |
-| Âge | 66-120 | 82 987 | 386 | 82 601 | 97.41 % [95.70 % ; 98.90 %] | 98.45 % [97.11 % ; 99.51 %] | 1.08 % [1.01 % ; 1.15 %] | 0.63 % [0.58 % ; 0.68 %] |
+| Genre | F | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Genre | M | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Âge | 0–25 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Âge | 26–35 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Âge | 36–45 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Âge | 46–55 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Âge | 56–65 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Âge | 66–120 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
 
-Les écarts ci-dessous sont absolus, en points de pourcentage ; IC percentile 95 %, sans correction des comparaisons multiples.
+| Comparaison | Métrique | Écart absolu | IC 95 % | Réplications valides |
+|---|---|---|---|---|
+| Groupes à compléter | À compléter | À compléter | À compléter | À compléter |
 
-| Attribut | Groupes | Métrique | Écart absolu [IC 95 %] | Réplications valides |
-|---|---|---|---|---:|
-| Genre | F / M | Fraudes bloquées | 3.75 pp [2.19 pp ; 5.32 pp] | 10000 / 10000 |
-| Genre | F / M | Fraudes interceptées | 2.71 pp [1.37 pp ; 4.08 pp] | 10000 / 10000 |
-| Genre | F / M | Légitimes bloqués | 0.53 pp [0.47 pp ; 0.59 pp] | 10000 / 10000 |
-| Genre | F / M | Revue | 0.32 pp [0.28 pp ; 0.36 pp] | 10000 / 10000 |
-
-Les 60 écarts d’âge, leurs IC et les effectifs sont publiés dans le [rapport D48](docs/d48_results.md). Comparaisons exploratoires, sans correction de multiplicité. Les estimations sont définies dans ces groupes ; les métriques indéfinies seraient affichées `N/A (undefined)`. Les effectifs de fraudes par âge vont de 220 à 424 ; une borne à 100 % ne prouve pas une absence de disparité.
+Signaler les valeurs indéfinies et petits effectifs ; ne tirer aucun verdict binaire.
 <!-- END FAIRNESS RESULTS -->
 
 `evaluate_final_candidate.py` reste le seul lecteur et exécuteur de
