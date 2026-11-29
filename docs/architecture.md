@@ -69,7 +69,8 @@ stateDiagram-v2
 | Call | Timeout | Retry | Circuit breaker | On failure |
 |---|---|---|---|---|
 | Gateway → services | 3 s | no | no | `503` Problem Details |
-| transaction → risk | 2 s | no | yes | `EN_ATTENTE` + `202`, job every 30 s |
+| transaction → customer | 500 ms | no | no | `503`, nothing stored (lookup cached, D54) |
+| transaction → risk | 2 s | no | yes | `EN_ATTENTE` + `202`, job every 30 s (D56) |
 | risk → customer | 500 ms | 1 (GET) | yes | cache, otherwise REVUE |
 | risk → ml-service | 800 ms | 1 (connection error) | yes | REVUE `ML_INDISPONIBLE` |
 
