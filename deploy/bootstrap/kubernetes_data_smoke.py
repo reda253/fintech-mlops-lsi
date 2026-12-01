@@ -51,7 +51,7 @@ def transaction_resources(items, apps_namespace, data_namespace, image):
             item["data"].update(
                 DB_URL=f"jdbc:postgresql://postgres.{data_namespace}.svc.cluster.local:5432/fintech",
                 RABBITMQ_HOST=f"rabbitmq.{data_namespace}.svc.cluster.local",
-                SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT="2000",
+                SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT="2000",
                 SPRING_RABBITMQ_CONNECTION_TIMEOUT="2s",
             )
     return selected
