@@ -35,11 +35,11 @@ deux images. Aucun resultat de scan Trivy n'a encore ete fourni pour ces images.
 L'avis GHSA-wqmh-qccw-pqwf a ete revise le 1er decembre : la version corrigee
 est maintenant 3.18.0, et le scan fourni detecte encore CVE-2026-53995 dans
 3.17.2. La correction historique ci-dessous ne suffit donc plus.
-Les pins `mlflow`, `mlflow-skinny`, `mlflow-tracing`, le client serving et les
-images serveur Compose/Kubernetes passent ensemble a 3.18.0. Le verrou ajoute
-`python-multipart==0.0.34`, requis par le nouveau client. Les autres pins du
-verrou sont conserves ; ce changement ne pretend pas regenerer toutes les
-dependances transitives.
+Une mise a jour vers 3.18.0 a ete preparee et testee, puis retiree a la demande
+de l'utilisateur pour conserver 3.17.2. Les exigences ML, le verrou et les images
+serveur sont retablis a leur etat precedent. Les corrections frontend restent.
+Le controle Trivy conserve ses seuils et reste attendu en echec sur MLflow
+3.17.2 : cette PR ne constitue pas une correction complete de la faille MLflow.
 
 Voir [la validation des dependances CI](ci-dependency-refresh.md).
 L'avis officiel est disponible dans

@@ -1,4 +1,4 @@
-# Dependency security refresh - 4 December 2026
+# Frontend dependency security refresh - 4 December 2026
 
 The supplied failing run on commit `9d70013` has two independent causes:
 the frontend npm audit and the repository Trivy filesystem scan. The latter
@@ -24,13 +24,16 @@ exemptions or severity changes are introduced.
 
 The [revised MLflow advisory](https://github.com/advisories/GHSA-wqmh-qccw-pqwf)
 requires 3.18.0 for CVE-2026-53995. The training/runtime clients and server image
-declarations are aligned to this version. `python-multipart==0.0.34` is added
-to the training lock because mlflow-skinny 3.18.0 now requires it.
+declarations were initially upgraded and tested on this branch, but the user
+requested retaining MLflow 3.17.2. The ML requirements, lock and server image
+declarations are restored to their pre-patch versions; the extra multipart pin
+introduced only for 3.18.0 is also removed. The frontend corrections remain.
 
-The official `ghcr.io/mlflow/mlflow:v3.18.0-full` manifest was checked. Changing
-the image declarations does not update any running server or database. Review
-and back up before a future server upgrade; do not mix this code fix with a
-maintenance deployment.
+No running server or database was upgraded or downgraded. The existing Trivy
+gate remains unchanged and is expected to reject MLflow 3.17.2. This frontend
+patch therefore does NOT resolve all repository security findings. A future
+MLflow change must be coordinated with the ML owners and backed up before
+deployment; no exception or suppression is introduced here.
 
 ## Local checks
 
@@ -40,17 +43,20 @@ maintenance deployment.
   `npm test -- --maxWorkers=1`. The first parallel run hit a 1-second DOM lookup
   timeout in the forbidden-route test; the isolated test file and both complete
   reruns passed. No test or product code was changed to suppress the failure.
-- Trivy 0.70.0 filesystem scan passes with `HIGH,CRITICAL`, `--ignore-unfixed`
+- Historical validation of the withdrawn 3.18.0 candidate: Trivy 0.70.0 passed
+  with `HIGH,CRITICAL`, `--ignore-unfixed`
   and exit-on-finding enabled. It scans a clean copy of the tracked working-tree
   files with the freshly downloaded database, including the patched lockfile.
-  All 12 detected language targets report zero findings at this threshold.
-- All 564 training/ML tests pass with MLflow 3.18.0 under Python 3.12 in an
+  All 12 detected language targets reported zero findings at that threshold.
+  That result does not apply after restoring MLflow 3.17.2.
+- Historical validation only: all 564 training/ML tests passed with MLflow 3.18.0 under Python 3.12 in an
   isolated writable checkout. The test environment uses the lock's versions and
   the standard `xgboost==3.2.0` distribution, running on CPU with bounded threads;
   CUDA execution is not covered. The initial read-only serving-image harness
   could not write test artifacts and lacked the `xgboost` distribution metadata;
   those harness issues were corrected without changing application/test code.
-- The serving suite passes 36 tests with MLflow 3.18.0.
+- Historical validation only: the serving suite passed 36 tests with MLflow 3.18.0.
+  These 3.18.0 Python suites were not rerun for the restored 3.17.2 declarations.
 - Compose syntax validation and `git diff --check` pass. No running service,
   shared database, model registry or deployed Secret is changed by this patch.
 
