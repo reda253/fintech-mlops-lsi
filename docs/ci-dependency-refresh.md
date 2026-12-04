@@ -62,3 +62,114 @@ deployment; no exception or suppression is introduced here.
 
 GitHub Actions must still validate the final PR commit, including Docker browser
 tests and image scans. The security gates remain unchanged.
+
+## DevSecOps review of the retained 3.17.2 candidate
+
+Audit date: 4 December 2026. Reviewed PR #142 head `c794776`, compared with
+`origin/main` at `60cb415`. The working tree initially contained only the user's
+untracked `output/` and `tmp/` directories. The PR's effective diff is limited to
+the frontend lockfile and two documentation files. ML requirements, server image
+declarations, package.json, Dockerfiles and security workflows match the base.
+No application logic, model, experimental result or deployed resource is changed.
+
+### Vulnerability disposition
+
+| Package / advisory | Severity from supplied report | Retained version | Disposition |
+|---|---|---|---|
+| cross-spawn: GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh | CRITICAL (package aggregate) | 7.1.2 | Corrected; fresh npm audit has no finding |
+| react-router: GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj | HIGH | 7.18.7 | Corrected; fresh npm and Trivy have no finding |
+| ws: GHSA-37g9-w4hg-h9qr | HIGH | 8.23.1 | Corrected; fresh npm audit has no finding |
+| vite: GHSA-8g5g-mxqh-grgj | MODERATE | 6.4.6 | Corrected; fresh npm audit has no finding |
+| mlflow: CVE-2026-53995 / GHSA-wqmh-qccw-pqwf | HIGH | 3.17.2 | OPEN; Trivy exits 1; advisory lists 3.18.0 as patched |
+
+The scanner's `fixed` status means that a corrected version is available, not
+that the installed 3.17.2 package is fixed. The revised advisory's affected
+version range and the scanner agree; this is not treated as a false positive.
+
+React and React DOM stay at their existing locked versions. There is no forced
+major upgrade, new override, ignore entry, reduced threshold or allowed failure.
+The nginx runtime does not ship node_modules, but compiled frontend code and
+Windows developer/build tooling still need the corrected dependency graph.
+
+### MLflow 3.17.2: exposure and compatible options
+
+The upstream advisory concerns path traversal / arbitrary metadata file writes
+through crafted trace identifiers in the FileStore tracking backend. It does
+not establish that every deployment using this package is exploitable.
+
+Evidence from the repository, not proof of live configuration:
+
+- Compose explicitly selects a PostgreSQL backend and a separate artifact
+  destination. Its port 5000 mapping is not restricted to loopback by default.
+- Kubernetes obtains its backend URI from `mlflow-db`; its actual value was not
+  read. The MLflow Ingress manifest declares TLS but no authentication middleware.
+- Allowed-host and CORS settings are present. They do not replace authentication,
+  authorization or the upstream trace-ID validation fix.
+- Artifact filesystem storage is distinct from the FileStore tracking backend.
+  The existence of `/mlartifacts` alone proves neither use nor avoidance of
+  the vulnerable backend.
+
+Compatible compensating measures to review with the ML owners:
+
+1. Confirm every served tracking backend is PostgreSQL/SQLAlchemy, with no
+   fallback to a FileStore directory. Record sanitized evidence without printing
+   connection credentials. Do not migrate any existing store as part of this PR.
+2. Restrict the service to trusted clients, enforce authentication/authorization
+   at a reviewed ingress/proxy, and restrict direct access to port 5000. Where
+   tracing is unused, evaluate blocking trace ingestion routes at that same
+   boundary, including tests that direct access cannot bypass it.
+3. Run with least filesystem privileges, restrict writable directories, retain
+   backups and review trace-ingestion/access logs without exposing secrets.
+
+These measures reduce exposure; they do not patch the installed package and
+must not make this Trivy finding disappear. Their live effectiveness has not
+been demonstrated by this audit, and no deployment change is applied here.
+
+The advisory lists no patched 3.17.2 distribution. Keeping the 3.17.2 release
+line while repairing the code would require a separately reviewed internal
+backport of the relevant upstream fixes (including validation in
+[MLflow PR #26979](https://github.com/mlflow/mlflow/pull/26979)), with explicit
+build identity, patch provenance/SBOM, and regression/security tests. This audit
+does not claim such a backport is complete or proven compatible. Changing only
+the version string would not constitute a correction. Version-based scanners
+may still require reviewed evidence for a genuinely patched internal build.
+
+**No security exception is approved or implemented.** Any proposed exception
+requires explicit team validation of the exact CVE/package, scope, owner,
+expiry date, live compensating evidence and remediation plan before it is
+implemented. Retaining 3.17.2 alone is not that approval.
+
+### Actual validation of c794776
+
+| Check | Observed result / scope |
+|---|---|
+| Fresh local npm audit JSON | Zero vulnerabilities, including development dependencies |
+| Local ESLint, Vitest, TypeScript/Vite | PASS; 33 tests |
+| Local frontend Docker build | PASS; `fintech-frontend:security-audit-c794776`, its own fresh npm ci reports zero vulnerabilities and its 33 tests pass |
+| Local frontend image Trivy | PASS, exit 0 at CRITICAL with no ignore-unfixed exemption; 70 Alpine packages scanned, zero findings at this threshold |
+| Local isolated frontend startup | PASS; UID 10001, read-only filesystem, no network/ports, `/healthz` returns UP; temporary container removed |
+| Local Gitleaks 8.24.3 | PASS; two PR commits, no leaks; existing historical false-positive entries unchanged |
+| Local Trivy 0.70.0 fs | FAIL, exit 1; one HIGH MLflow finding, frontend zero; same severity/ignore-unfixed policy as CI |
+| GitHub CI for c794776 | Frontend Docker build, critical image scan, browser/proxy/SSE and Kubernetes integration PASS; security job FAIL at Trivy, Gitleaks PASS |
+| SonarCloud Java for c794776 | PASS via Maven quality-gate wait; Java scope only, not proof of frontend/Python coverage |
+| Python suites at this head | Not rerun for retained 3.17.2; the successful 3.18.0 runs above are historical and not evidence for this candidate |
+
+Trivy scanned a clean copy of tracked working-tree files rather than private
+local datasets/build artifacts. Its POM unresolved-version warning limits Java
+dependency coverage; zero findings is not a complete transitive-dependency audit.
+The image scan warns that Alpine 3.24 is missing from this Trivy version's EOL
+list; lifecycle status is not proven by that scan. The Docker build also reports
+`SecretsUsedInArgOrEnv` for `VITE_AUTH_MODE`: inspection shows this is a public
+`demo`/`jwt` enum validated by the Dockerfile, not a credential. No rule is
+disabled. ESLint deprecation and bundle-size warnings remain non-blocking.
+Remote proof:
+[CI](https://github.com/reda253/fintech-mlops-lsi/actions/runs/47377772019),
+[SonarCloud Java](https://github.com/reda253/fintech-mlops-lsi/actions/runs/47377771879).
+The previous successful main Python CI
+[run at 0a6f4d6](https://github.com/reda253/fintech-mlops-lsi/actions/runs/46157209990)
+is baseline evidence only, not a run of this PR's final head.
+
+**Merge verdict: NO-GO for a fully remediated security PR.** Frontend correction
+is validated; the retained MLflow HIGH finding remains open. A new exception,
+backport or deployment configuration must be reviewed on its own merits, not
+silently added to turn CI green. Argo CD work remains outside this issue.
