@@ -173,3 +173,63 @@ is baseline evidence only, not a run of this PR's final head.
 is validated; the retained MLflow HIGH finding remains open. A new exception,
 backport or deployment configuration must be reviewed on its own merits, not
 silently added to turn CI green. Argo CD work remains outside this issue.
+
+### Isolated 3.17.2 backport feasibility study — 4 December 2026
+
+A disposable Linux/Python 3.12 container was used to assess the upstream fix
+without changing the repository's MLflow pins, deployed servers, shared
+databases, models or experimental results. The experiment installed the
+official `mlflow`, `mlflow-skinny` and `mlflow-tracing` 3.17.2 packages in a new
+venv. Other dependencies were resolved for this experiment, not installed from
+the project's ML lock; these results do not prove compatibility with that lock.
+The container's network was disconnected before running the tests.
+
+Upstream material was downloaded from the immutable MLflow commit
+[`d64cc8b673f71d29d93a7845fc179946ad56a881`](https://github.com/mlflow/mlflow/commit/d64cc8b673f71d29d93a7845fc179946ad56a881).
+Its `file_store.py` supplied the two path validators, and its
+`test_file_store_trace_id_validation.py` supplied the regression suite.
+The prototype added those validators to the installed 3.17.2 FileStore and
+called them before trace creation, before any deletion in a trace-ID batch,
+and before constructing an assessment path. It did not replace the entire
+FileStore implementation or alter version metadata.
+
+| Local study check | Actual result |
+|---|---|
+| Official 3.17.2, upstream regression suite | 41 tests: 33 failed, 8 passed, no collection errors or skips |
+| Patched study copy, same upstream suite | All 41 passed |
+| Synthetic run creation, parameter/metric logging and retrieval | 2 passed: FileStore and SQLite/SQLAlchemy |
+| Combined patched run | 43 passed, exit 0, 2 deprecation warnings |
+
+Of the 33 baseline failures, 27 explicitly reported that an expected
+`MlflowException` was not raised. The others raised unsuitable filesystem or
+validation errors. The before/after comparison is evidence for the tested
+security behaviors, not a claim that the entire MLflow package is now secure.
+
+Study provenance:
+
+- Base image ID: `sha256:0f1c6fba55f16c38ddc87ab3d6fdc14eaaab773e533a3d140874285dc83be28a`.
+- Downloaded upstream source SHA256: `b38400c354638b10a00b41e0809d057b80651449adaccade923de681b33f1698`.
+- Downloaded upstream test SHA256: `2376f79d2404d5ecfc75113dccf5529bb53442ced9549ba5cdf9b6d0d83bb2af`.
+- Installed original FileStore SHA256: `241a855c38aa070e97a850d5ec19a5a8b0252616c50c3b1fd568263c8cb5f074`.
+- Patched study FileStore SHA256: `86550bd3611b5864512833ea21574280576769d5d873a052e90fea42398afed4`.
+- Study diff SHA256: `aa4627ca90b8046dac89bf4137049c0f9febb1260e5fb791302ab897f58ecb67`.
+
+Local-only scripts, source copies, JUnit reports, logs, environment freeze,
+provenance and the prototype diff are under
+`tmp/mlflow-backport-study-20261204/`. They remain outside the PR. The disposable
+container is removed after collecting results; it is not an image release.
+
+**Next reviewable step:** coordinate with the ML maintainers on a reproducible
+internal build that applies this patch with verified input hashes and a distinct
+build identity. Review licensing/provenance, then validate the project's pinned
+dependencies, ML/serving suites, PostgreSQL tracking and registry operations,
+Windows behavior where relevant, and the actual server image. The study does
+not cover those checks, HTTP endpoint integration or the whole upstream suite.
+
+No wheel or server image has been published, no production patch has been
+installed, and no new scan result is claimed for an internal package. Version
+based scanners may still identify 3.17.2 after a genuine backport; handling that
+requires reviewed evidence and explicit validation before any exception. No
+suppression, VEX exemption or severity change was introduced. The repository's
+official 3.17.2 dependency and Trivy blocker remain, so the merge verdict stays
+**NO-GO**.
