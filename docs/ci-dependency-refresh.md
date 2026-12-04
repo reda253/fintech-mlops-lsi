@@ -233,3 +233,50 @@ requires reviewed evidence and explicit validation before any exception. No
 suppression, VEX exemption or severity change was introduced. The repository's
 official 3.17.2 dependency and Trivy blocker remain, so the merge verdict stays
 **NO-GO**.
+
+### Reproducible local candidate — 4 December 2026
+
+The follow-up in [deploy/images/mlflow](../deploy/images/mlflow/README.md)
+contains the reviewed-input manifest, a minimal upstream-derived patch, Apache
+license/attribution, a standard-library wheel builder and candidate tests. It
+does not change any project dependency pin, workflow, Dockerfile or deployment.
+The builder never downloads, installs, publishes or exempts a package.
+
+The candidate is explicitly identified as
+`mlflow-skinny==3.17.2+fintech.security.1`, based on official 3.17.2. It repairs
+the FileStore implementation in that distribution. It preserves the upstream
+Python version string and identifies the downstream artifact in package
+metadata, installed provenance and regenerated RECORD hashes. `mlflow` and
+`mlflow-tracing` remain official 3.17.2. The final local artifact SHA256 is
+`09b5c57069d8356fa7af4966453ac3043a47782564b1e27ec915cfda09fcafeb`.
+
+Actual final-candidate checks:
+
+- Ten builder/integrity tests pass, including rejection of altered inputs,
+  context drift, unsuitable signatures and unexpected output hashes.
+- Windows Python 3.13 and Linux Python 3.12 builds produce identical wheel bytes
+  and the artifact SHA256 above.
+- Installation into an isolated Linux Python 3.12 venv succeeds. Dependencies
+  actually installed are constrained by `ml/requirements.lock.txt`;
+  `pip check` reports no broken requirements. This is not the entire ML lock
+  installation or the full ML/serving suite.
+- With the container network disconnected, all 44 candidate tests pass: the
+  41 official FileStore regressions, two synthetic FileStore/SQLite run checks,
+  and installed candidate identity/provenance/source verification.
+- Two warnings remain visible: MLflow detects the downstream skinny version
+  differing from its other packages; SQLAlchemy warns about the `noload`
+  strategy. Neither warning is suppressed. The MLflow packaging warning is an
+  outstanding release/compatibility concern requiring a consistent downstream
+  packaging plan with the ML maintainers.
+- Gitleaks scanning the clean repository/candidate snapshot reports no leaks.
+  Trivy filesystem scan retains the CI's HIGH/CRITICAL threshold and exits 1
+  on the same sole MLflow finding in the unchanged `ml/requirements.txt`.
+  Its Java/Python coverage warnings still apply. This is not an image scan of
+  a deployed or production-ready downstream build.
+
+Final local reports, artifact files and environment freeze are under
+`tmp/mlflow-candidate-20261204/`, outside Git. The test container is removed
+after evidence collection. PostgreSQL/registry, complete ML/serving, Windows
+runtime and real server-image validation remain outstanding. No new SonarCloud
+run is claimed for these local files. **NO-GO remains the merge verdict; this
+candidate is for review, not adoption or a security exception.**
