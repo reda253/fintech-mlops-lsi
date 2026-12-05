@@ -7,7 +7,7 @@
 Target: **1 replica**, namespace `ml`, PostgreSQL metadata (schema `mlflow`, D5),
 artifacts on a **5 Gi default-StorageClass PVC** (kind: `standard`), exposed at `https://mlflow.fintech.local`.
 This mirrors the Docker Compose service (`docker-compose.yml`), including the
-`v3.17.2-full` image and `--serve-artifacts`.
+`v3.18.0-full` image and `--serve-artifacts`.
 
 ## Files
 
@@ -15,7 +15,7 @@ This mirrors the Docker Compose service (`docker-compose.yml`), including the
 |---|---|
 | `namespace.yaml` | Namespace `ml` |
 | `pvc.yaml` | `mlflow-artifacts`, 5 Gi, default StorageClass, `ReadWriteOnce` |
-| `deployment.yaml` | MLflow server (`v3.17.2-full`), probes, 3 Gi memory limit, PVC mount |
+| `deployment.yaml` | MLflow server (`v3.18.0-full`), probes, 3 Gi memory limit, PVC mount |
 | `service.yaml` | ClusterIP on port 5000 |
 | `ingress.yaml` | `mlflow.fintech.local` (Traefik, TLS `fintech-local-tls`) |
 | `kustomization.yaml` | Ties the above together |

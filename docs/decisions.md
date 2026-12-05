@@ -62,6 +62,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D51 | 2026-11-22 | Reprise `--resume` d'une exécution D48 interrompue après `predictions_saved` : métriques et IC reconstruits depuis `predictions.csv` vérifié, manifeste complété, `completed` enregistré avec le même `launch_id`, sans relire le jeu final | Relancer la mesure (seconde lecture) ; éditer le journal ; laisser la réservation bloquer D48 | La source finale reste lue une seule fois ; le protocole approuvé est inchangé |
 | D52 | 2026-11-28 | **Constat d'équité D48 documenté et modèle conservé** : les écarts mesurés (blocage automatique F 94,42 % vs M 98,17 % ; légitimes bloqués 1,60 % vs 1,06 % ; revue 0,84 % vs 0,51 % ; 7 506 légitimes bloqués pour 2 062 fraudes, précision 21,55 % ; 60 fraudes approuvées automatiquement, 2,80 %) sont publiés tels quels, sans réglage post-mesure. La future évaluation indépendante utilisera des **données nouvelles** (trafic de production avec étiquettes de chargeback, D19, ou jeu acquis séparément), avec protocole pré-enregistré avant toute remédiation, développée sur le développement uniquement | Régler les seuils sur le test final ; réutiliser `fraudTest.csv` pour valider la remédiation ; retirer les attributs | Le test final a été lu deux fois (10 novembre et D48) et aucun bloc n'en reste inutilisé ; toute remédiation validée sur ce même jeu serait circulaire. Le constat reste descriptif : causes non établies, indépendance des transactions supposée, comparaisons d'âge exploratoires |
 | D53 | 2026-11-28 | **Dérogation unique** pour une nouvelle tentative après interruption : document signé ciblant un `launch_id`, l'état constaté et les empreintes modèle/source/protocole/journal ; consommée sous `journal_lock` (clôture `failed` si nécessaire, puis réservation avec `supersedes`), compteur dans le journal, rejeu impossible. Garde renforcée : toute tentative D48 antérieure bloque, `completed` refuse toujours | Contourner le blocage par un nouveau `decision_id` ; expiration automatique ; réutiliser la dérogation | Préserve la lecture unique et l'immutabilité du journal ; une interruption entre `failed` et `reserved` reste bloquante et exige une nouvelle revue. Proposée, non implémentée |
+| D54 | 2026-12-05 | **Montée MLflow 3.18.0** (CVE-2026-53995) : image serveur `v3.18.0-full`, `mlflow`/`mlflow-skinny`/`mlflow-tracing` dans `ml/`, `mlflow-skinny` dans `ml-service/`, `PIP_REQUIREMENTS` de l'artefact modèle, après `pg_dump` du schéma `mlflow` + copie du PVC et répétition complète sur une copie restaurée | Backport interne `3.17.2+fintech.security.1` ; rester en 3.17.2 avec dérogation écrite | Seule 3.18.0 ferme l'avis et remet `Security scans` au vert sans exception : le job lit les déclarations de version, donc un backport reste détecté, exige une exemption, et laisse l'image serveur déployée non corrigée |
 
 ## D48 — autorisation conditionnelle de seconde mesure
 
@@ -281,3 +282,50 @@ failed » sans nouvelle entrée `failed` ; rejeu refusé ; concurrence : une seu
 réservation ; interruption entre les deux écritures : relance et ancienne
 dérogation refusées, nouvelle dérogation acceptée ; `completed` refuse même avec
 dérogation. Responsable : P3 (Omar).
+
+## D54 — Montée MLflow 3.18.0 pour CVE-2026-53995
+
+**Constat.** Le job `Security scans` exécute `trivy fs` sur le dépôt : il lit
+`ml/requirements.txt`, `ml/requirements.lock.txt` et
+`ml-service/requirements.txt`, jamais les images construites. Tant que ces
+fichiers déclarent 3.17.x, le job reste rouge, quelle que soit la correction
+apportée au code. L'avis GHSA-wqmh-qccw-pqwf ne connaît qu'une version corrigée,
+**3.18.0** ; 3.17.2 y figure comme vulnérable.
+
+**Décision.** Monter les trois distributions MLflow côté `ml/`, la distribution
+`mlflow-skinny` côté `ml-service/`, les `PIP_REQUIREMENTS` de l'artefact modèle
+(`ml/src/model/registry.py`) et l'image serveur sur `v3.18.0-full`, dans une PR
+unique. Aucune exception de scan, aucun `.trivyignore`, aucun changement de
+seuil : la montée doit rendre le job vert par la seule version déclarée.
+
+**Répétition avant production (5 décembre).** `pg_dump -n mlflow` du cluster
+(27 Ko compressé, 65 tables, tête Alembic `dc11669786a5`), restauration dans une
+instance `postgres:17-alpine` jetable, puis démarrage du serveur 3.18.0 sur la
+copie : migration vers `f4a9b2c7d1e6`, `/health` OK, et comptes identiques avant
+et après (6 expériences, 32 runs, 313 métriques, 77 paramètres, 433 tags,
+2 modèles enregistrés, 6 versions, 79 tags de version). Le registre reste
+intact (`fraud-detector` v1 `@champion`, v3 `@challenger`), `@challenger` se
+charge sous 3.18.0 et reproduit les ensembles de prédiction de la fixture
+100 cas. Suites complètes avec 3.18.0 : 564 tests `ml/`, 36 tests `ml-service`,
+même collecte qu'en 3.17.2. La répétition a été refaite avec l'image officielle
+`ghcr.io/mlflow/mlflow:v3.18.0-full` (digest `sha256:a8459ca0…`) sur une seconde
+copie : migration, registre et 100/100 prédictions identiques.
+
+**Retour arrière.** MLflow ne rétrograde pas son schéma : le retour arrière est
+la restauration du dump et le retour à l'image 3.17.2, pas un `downgrade`
+Alembic. Les artefacts D48 restent archivés hors cluster et le registre est
+reconstructible depuis `candidate_model.joblib` (SHA-256 `aa1565ca…`).
+
+**Alternatives écartées.** Le backport interne `3.17.2+fintech.security.1`
+(correct, testé : validateurs identiques à 3.18.0, 41 tests upstream verts) ne
+peut pas fermer le job, puisque le scan compare la version déclarée ; il
+imposerait une exemption, un index privé et une image serveur reconstruite.
+Rester en 3.17.2 supposerait une dérogation écrite avec propriétaire et date, et
+un rapport qui assume un gate de sécurité rouge à la soutenance.
+
+**Portée réelle de la faille.** Le serveur tourne en backend PostgreSQL
+(`--backend-store-uri`), pas `FileStore` : le chemin d'attaque de l'avis n'est
+pas actif dans notre déploiement, ce qui borne le risque de la montée au seul
+schéma. Responsable : P1 (Omar) pour les pins et la validation ML, DevOps pour
+l'image et le redéploiement.
+
