@@ -205,28 +205,46 @@ column-level UPDATE to audit_user in the restored fixture made the audit
 check fail as expected. The shared Kubernetes database and the CMD transfer
 steps have not been rehearsed.
 
-The additional maintenance gate, content hashes and copy-readiness probe require
-a new rehearsal; the November result above does not validate these additions.
-Use [the results template](postgres-restore-results-template.md) after execution.
+## MLflow 3.18.0 rehearsal (5 December 2026)
 
-Offline probe tests (no cluster changes):
+Same isolation principle, applied to the `mlflow` schema only, before the D54
+server upgrade. Nothing was written to the cluster.
 
-```cmd
-python -B -m unittest discover -s deploy/bootstrap -p test_postgres_restore_probe.py
+```bash
+# 1. logical backup of the mlflow schema (read-only on the source)
+kubectl -n data exec <postgres-pod> -- pg_dump -U mlflow_user -d fintech \
+  -n mlflow --no-owner --no-privileges | gzip -9 > mlflow_3172.sql.gz
+
+# 2. disposable copy, same PostgreSQL major version
+docker run -d --name mlflow-rehearsal-pg -p 55433:5432 \
+  -e POSTGRES_USER=mlflow_user -e POSTGRES_PASSWORD=rehearsal \
+  -e POSTGRES_DB=fintech postgres:17-alpine
+docker exec mlflow-rehearsal-pg psql -U mlflow_user -d fintech \
+  -c "create schema mlflow authorization mlflow_user;" \
+  -c "alter role mlflow_user set search_path = mlflow, public;"
+zcat mlflow_3172.sql.gz | docker exec -i mlflow-rehearsal-pg \
+  psql -U mlflow_user -d fintech
+
+# 3. same server version as the target, against the copy only
+mlflow server --backend-store-uri postgresql://mlflow_user:rehearsal@127.0.0.1:55433/fintech \
+  --artifacts-destination ./artifacts --serve-artifacts --host 127.0.0.1 --port 5055
 ```
 
-Opt-in SQL tests use only synthetic data in a new Docker container, with no
-published ports or shared volumes. Docker Desktop must be running. These check
-a real pg_dump/pg_restore, duplicate/no-id/empty table hashes, changed content,
-wrong audit ownership, column UPDATE grants and pending outbox rejection:
+Results: 65 tables and Alembic head `dc11669786a5` restored; the 3.18.0 server
+migrated to `f4a9b2c7d1e6` and answered `/health`. Row counts were identical
+before and after (6 experiments, 32 runs, 313 metrics, 77 params, 433 tags,
+2 registered models, 6 model versions, 79 version tags). `fraud-detector` kept
+v1 `@champion` and v3 `@challenger`; `models:/fraud-detector@challenger` loaded
+under 3.18.0 and reproduced the 100-case fixture prediction sets. The full
+suites passed on 3.18.0 (564 `ml/`, 36 `ml-service/`).
 
-```cmd
-set "FINTECH_RUN_RESTORE_SQL_TESTS=1"
-python -B -m unittest discover -s deploy/bootstrap -p test_postgres_restore_sql.py
-set "FINTECH_RUN_RESTORE_SQL_TESTS="
-```
+The rehearsal was repeated with the image that will actually be deployed,
+`ghcr.io/mlflow/mlflow:v3.18.0-full` (digest `sha256:a8459ca0…`), against a
+second restore of the same dump: same migration, same registry, and the model
+version served 100/100 expected prediction sets. A bind-mounted artifact
+directory needs a readable owner or the `:z` SELinux label, otherwise every
+artifact request returns 500; the PVC is unaffected.
 
-On 4 December 2026 the five probe unit tests and all five opt-in SQL tests passed
-after starting Docker Desktop. The synthetic PostgreSQL container was removed.
-The shared Kubernetes restore and actual restored-service startup have NOT been
-executed. A skipped SQL suite is not restoration evidence.
+The MLflow schema migration has no downgrade path: rollback means restoring
+this dump and returning to the previous image tag, not an Alembic downgrade.
+

@@ -30,14 +30,24 @@ deux images. Aucun resultat de scan Trivy n'a encore ete fourni pour ces images.
 
 ## Validation CI et preuves
 
-Le premier retour CI fourni signale CVE-2026-53995 (HIGH) dans
-`ml/requirements.txt` : MLflow 3.17.1, version corrigee 3.17.2 selon Trivy.
-La dependance MLflow, les trois pins MLflow du fichier verrouille et l'image
-MLflow du Compose sont alignes sur 3.17.2. Les autres pins restent inchanges ;
-le fichier verrouille n'a pas ete regenere par un resolveur.
-La release est disponible : https://github.com/mlflow/mlflow/releases/tag/v3.17.2.
-Les tests Python, le nouveau scan et le demarrage de l'image Compose mise a
-jour restent a valider. Cette correction ne redemarre aucun service local.
+Le scan `Security scans` (`trivy fs`) lit les declarations du depot, pas les
+images construites. Il signale CVE-2026-53995 (HIGH) tant que
+`ml/requirements.txt`, `ml/requirements.lock.txt` et `ml-service/requirements.txt`
+declarent MLflow 3.17.x. L'avis GHSA-wqmh-qccw-pqwf ne donne qu'une version
+corrigee : **3.18.0** (https://github.com/mlflow/mlflow/releases/tag/v3.18.0).
+3.17.2 n'est donc pas un correctif, contrairement a ce que laissait entendre le
+premier retour Trivy.
+
+Le depot declare desormais 3.18.0 : `mlflow`, `mlflow-skinny` et
+`mlflow-tracing` dans `ml/`, `mlflow-skinny` dans `ml-service/`, les
+`PIP_REQUIREMENTS` de l'artefact modele (`ml/src/model/registry.py`) et l'image
+serveur `ghcr.io/mlflow/mlflow:v3.18.0-full`. Le fichier verrouille a ete mis a
+jour a la main, pas regenere par un resolveur.
+
+Aucune exception de scan, aucun `.trivyignore` et aucun changement de seuil
+n'accompagne cette montee. La repetition sur une copie de la base (sauvegarde,
+migration, registre, chargement du modele) est decrite dans
+`docs/postgres-backup-restore.md`.
 
 Apres ouverture de la PR, verifier les deux jobs :
 

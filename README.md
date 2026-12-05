@@ -121,7 +121,7 @@ One MLflow server in the `ml` namespace is the source of truth for experiments, 
 
 | Component | Setting |
 |---|---|
-| Server | `ghcr.io/mlflow/mlflow:v3.17.2-full`, **1 replica**, `strategy: Recreate` |
+| Server | `ghcr.io/mlflow/mlflow:v3.18.0-full`, **1 replica**, `strategy: Recreate` |
 | Backend store | PostgreSQL, URI read from Secret `mlflow-db` (never in the manifest) |
 | Artifact store | PVC `mlflow-artifacts`, **5 Gi**, served by MLflow itself (`--serve-artifacts`) |
 | In-cluster endpoint | `http://mlflow.ml.svc.cluster.local:5000` |
