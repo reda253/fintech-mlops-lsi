@@ -207,7 +207,7 @@ steps have not been rehearsed.
 
 ## MLflow 3.18.0 rehearsal (5 December 2026)
 
-Same isolation principle, applied to the `mlflow` schema only, before the D54
+Same isolation principle, applied to the `mlflow` schema only, before the D58
 server upgrade. Nothing was written to the cluster.
 
 ```bash
