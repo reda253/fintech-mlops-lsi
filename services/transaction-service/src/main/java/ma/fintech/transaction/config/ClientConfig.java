@@ -7,9 +7,9 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.micrometer.tagged.TaggedCircuitBreakerMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
+import ma.fintech.common.http.PooledHttp;
 import ma.fintech.transaction.client.BearerTokenInterceptor;
 import ma.fintech.transaction.client.CustomerClient;
-import ma.fintech.transaction.client.PooledHttp;
 import ma.fintech.transaction.client.RiskClient;
 import ma.fintech.transaction.client.ServiceTokenProvider;
 import ma.fintech.transaction.config.TransactionProperties.Breaker;
@@ -88,6 +88,7 @@ public class ClientConfig {
     }
 
     private static HttpComponentsClientHttpRequestFactory pool(Client settings, TransactionProperties properties) {
-        return PooledHttp.factory(settings, properties.clients().connectionTimeToLive());
+        return PooledHttp.factory(settings.connectTimeout(), settings.readTimeout(),
+                properties.clients().connectionTimeToLive());
     }
 }
