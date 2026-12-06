@@ -199,7 +199,7 @@ The registered artifact is a `pyfunc` wrapper around `CalibratedPriorClassifier`
 | `ml_model_info` | gauge | `name`, `version` | which version is actually served |
 | `ml_model_loaded_timestamp_seconds` | gauge | — | last successful load |
 
-`ml_model_info` is how a deployment is verified after a promotion: the alias can point at a new version while a pod still serves the cached old one.
+`ml_model_info` is how a deployment is verified after a promotion: the ConfigMap can already name a new version while a pod still serves the cached old one.
 
 Three read-only endpoints expose the model to the platform: `/api/v1/ml/model` (name, version, α, mode), `/api/v1/ml/performance` (the served run's offline metrics, with `status: ready`, `unavailable` or `demo`) and `/api/v1/ml/viz/{method}` (the version's `viz/*.json`).
 
@@ -215,7 +215,7 @@ python -m ml.scripts.register_champion \
 
 The gate report must carry **exactly the six gates**, each explicitly `true`, plus the provenance of the D48 evaluation that produced them (parent run, `6_quality_gates` child run, candidate/source/protocol fingerprints). The script re-reads the MLflow runs, so a subset of gates, a training run's report, or another candidate/source/protocol is refused. `--artifact … --promote` still exists for a re-packaging, but it registers a new version and the parity checks must be redone on it.
 
-While no champion exists, the live ConfigMap pins `models:/fraud-detector/<version>`; the promotion PR switches it to `models:/fraud-detector@champion`, after which promotion and rollback are registry-only operations — **rollback is the same mechanism in reverse**, moving the alias back to the previous version. Either way a running pod keeps its cached model: the alias change only takes effect after `kubectl -n ml rollout restart deployment/ml-service`. The full procedure, failure modes and evidence checklist are in [`docs/model-promotion-runbook.md`](docs/model-promotion-runbook.md).
+The served version is **pinned in Git** (D20, §5.5): the promotion PR changes `MODEL_URI` from `models:/fraud-detector/<old>` to `models:/fraud-detector/<new>`, so every promotion is a reviewable diff and **rollback is `git revert` of that PR** followed by a rollout restart. Moving the `champion` alias (the step above) records the promoted version in MLflow; it does not change what is served. Either way a running pod keeps its cached model, so `kubectl -n ml rollout restart deployment/ml-service` is what actually loads the new version. The full procedure, failure modes and evidence checklist are in [`docs/model-promotion-runbook.md`](docs/model-promotion-runbook.md).
 
 ### 3.7 Governance: why version 1 is still `PROVISIONAL`
 

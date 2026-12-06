@@ -9,7 +9,7 @@ Lifecycle:
 6. quality_gates-> promotion gates (review rate <= 2 %)
 7. visualize    -> PCA / t-SNE / UMAP projections for the dashboard
 8. package      -> self-contained FraudDetectorModel wrapper
-9. register     -> MLflow model version + champion alias + tags
+9. register     -> MLflow model version + challenger alias + tags
 """
 
 from __future__ import annotations

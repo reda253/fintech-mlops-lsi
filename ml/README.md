@@ -163,11 +163,11 @@ The script scores synthetic rows by default. With `--data-path` it expects the *
 
 ## Serving against the registry
 
-`ml-service` loads `models:/<name>/<version>` (or an alias) with `mlflow.pyfunc.load_model`; it never loads a raw `.joblib`. Set:
+`ml-service` loads `models:/<name>/<version>` with `mlflow.pyfunc.load_model`; it never loads a raw `.joblib`. The version is **pinned in Git** (D20, §5.5) and an alias is only a registry-side label, never the serving reference. Set:
 
 ```yaml
 MODEL_MODE: "real"
-MODEL_URI: "models:/fraud-detector@champion"
+MODEL_URI: "models:/fraud-detector/1"
 MLFLOW_TRACKING_URI: "http://mlflow.ml.svc.cluster.local:5000"
 ```
 
