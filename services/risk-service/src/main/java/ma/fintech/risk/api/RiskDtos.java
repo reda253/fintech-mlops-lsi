@@ -54,10 +54,13 @@ final class RiskDtos {
                               String modelVersion, Double mlLatencyMs, UUID reviewId, Instant assessedAt) {
 
         static AssessmentResponse of(Assessed assessed) {
-            Assessment a = assessed.assessment();
+            return of(assessed.assessment(), assessed.reviewId());
+        }
+
+        static AssessmentResponse of(Assessment a, UUID reviewId) {
             return new AssessmentResponse(a.getId(), a.getTransactionId(), a.getDecision(), a.getReason(),
                     a.getFraudProbability(), a.getPredictionSet(), a.getUncertainty(), a.getUncertaintyLevel(),
-                    a.getAlpha(), a.getModelName(), a.getModelVersion(), a.getMlLatencyMs(), assessed.reviewId(),
+                    a.getAlpha(), a.getModelName(), a.getModelVersion(), a.getMlLatencyMs(), reviewId,
                     a.getAssessedAt());
         }
     }
