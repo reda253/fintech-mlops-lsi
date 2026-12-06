@@ -7,7 +7,7 @@
 Target: **1 replica**, namespace `ml`, PostgreSQL metadata (schema `mlflow`, D5),
 artifacts on a **5 Gi default-StorageClass PVC** (kind: `standard`), exposed at `https://mlflow.fintech.local`.
 This mirrors the Docker Compose service (`docker-compose.yml`), including the
-`v3.17.2-full` image and `--serve-artifacts`.
+`v3.18.0-full` image and `--serve-artifacts`.
 
 ## Files
 
@@ -15,7 +15,7 @@ This mirrors the Docker Compose service (`docker-compose.yml`), including the
 |---|---|
 | `namespace.yaml` | Namespace `ml` |
 | `pvc.yaml` | `mlflow-artifacts`, 5 Gi, default StorageClass, `ReadWriteOnce` |
-| `deployment.yaml` | MLflow server (`v3.17.2-full`), probes, 3 Gi memory limit, PVC mount |
+| `deployment.yaml` | MLflow server (`v3.18.0-full`), probes, 3 Gi memory limit, PVC mount |
 | `service.yaml` | ClusterIP on port 5000 |
 | `ingress.yaml` | `mlflow.fintech.local` (Traefik, TLS `fintech-local-tls`) |
 | `kustomization.yaml` | Ties the above together |
@@ -70,8 +70,16 @@ curl -k --resolve mlflow.fintech.local:443:127.0.0.1 https://mlflow.fintech.loca
 - The PVC is `ReadWriteOnce`; the Deployment uses `strategy: Recreate` so a
   rollout never runs two pods against the same volume.
 - The local-path provisioner binds the volume to one node; keep **1 replica**.
-- First start runs MLflow's DB migrations on the existing `mlflow` schema.
-  Patch upgrades are forward-only — back up the schema before a downgrade.
+- **Upgrade to MLflow 3.18.0 requires a planned metadata-database migration.**
+  Back up the MLflow database and artifact storage, restore them into an
+  isolated test environment, and verify tracking, artifacts, model registration,
+  the `champion` alias, and `MODEL_URI` there first. During an approved
+  maintenance window, use the 3.18.0 image to run
+  `mlflow db upgrade <database-url>` against the intended database before
+  starting the upgraded server. Keep the verified backup: MLflow schema
+  upgrades are forward-only, so rollback means restoring the backup, not
+  starting an older server against the upgraded schema. These steps are not
+  performed by `kubectl apply -k` and have not been run against shared data.
 - Setting `MODEL_URI` / registry aliases (`champion`, `challenger`) is handled by
   the pipeline and `ml-service`; this Deployment only hosts the tracking server.
 
