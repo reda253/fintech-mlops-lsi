@@ -55,7 +55,7 @@ risk:
       base-url: ${ML_URL:http://localhost:8000}
       connect-timeout: 200ms
       read-timeout: 800ms
-      retries: 1                # connection errors only (D59)
+      retries: 1                # connection errors only (D60)
     connection-time-to-live: 30s
   circuit-breaker:            # same settings for ml-service and customer-service
     sliding-window-size: 20

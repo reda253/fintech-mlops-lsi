@@ -19,7 +19,7 @@ import org.springframework.web.client.RestClientResponseException;
 /**
  * Reads the customer fields the model needs (D34), 500 ms, 1 retry (§3.6). Profiles are cached
  * 10 min, so a customer-service outage only hurts customers not seen recently: for them the caller
- * falls back to REVUE {@code CLIENT_INDISPONIBLE} (D58). Never throws.
+ * falls back to REVUE {@code CLIENT_INDISPONIBLE} (D59). Never throws.
  */
 public class CustomerProfileClient implements AutoCloseable {
 
