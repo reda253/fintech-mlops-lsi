@@ -51,23 +51,20 @@ database, PVC, or registry data were changed.
 - Trivy 0.70.0 filesystem scan on a clean tracked-file checkout: zero HIGH or
   CRITICAL vulnerabilities and zero secret findings, with the CI severity and
   ignore-unfixed settings. The separate Python lock scan also reports zero
-  HIGH/CRITICAL vulnerabilities. After the last lockfile-only change
-  (`minimatch` 11.0.9 to 11.0.10), a repeat scan could not start because Docker
-  Desktop's Linux engine was unavailable. That final lock change only upgrades
-  the previously reported LOW advisory; the final frontend `npm ci`, tests and
-  image build completed successfully and `npm ci` reported zero vulnerabilities.
-- Trivy image scans with the CI CRITICAL threshold and no ignore-unfixed
-  exemption: ML service and frontend images both pass with zero CRITICAL
-  findings.
-- Gitleaks 8.24.3: no leaks found in the clean tracked-file checkout.
+  HIGH/CRITICAL vulnerabilities. The final frontend lock passed npm audit
+  (363 dependencies, zero findings across all severities).
+- Image scans passed at the CI CRITICAL threshold, including unfixed issues,
+  for the frontend, ML service, official MLflow server and ML pipeline. Trivy
+  scanned Debian 13.8 and the installed Python packages in the pipeline image
+  (ID 11bbfddbe4c3), with exit code 0.
+- Gitleaks 8.24.3 found no leaks in the source snapshot. A separate run scanned
+  127 commits through the original fix commit, 6d30a05.
 - Compose configuration, Kubernetes Kustomize rendering, load-test Python
   tests (13), Node contract tests (9), and `git diff --check` pass.
 
 These are local results, not a claim that GitHub has run the final PR revision.
 SonarCloud and the 18 remote GitHub checks have not yet been verified for this
-working tree. In particular, the Linux Ruff check was not counted as passing:
-Windows bind-mount file modes produced executable-bit false positives in the
-temporary Linux runner.
+working tree. Ruff passed on a Git archive extracted on Linux.
 
 ## Deployment caution
 
