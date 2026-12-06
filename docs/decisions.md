@@ -66,6 +66,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D55 | 2026-11-29 | Calls to `/internal/**` forward the caller's JWT (D33, D34). Outside a request (the re-evaluation job) transaction-service uses its own SIMULATEUR service account (`TX_SERVICE_USERNAME` / `TX_SERVICE_PASSWORD`, Sealed Secret), logs in through `POST /api/v1/auth/login` on auth-service and reuses the token until 1 min before `exp` | Open `/internal/**` without a token and rely on the NetworkPolicy only; store the caller's token with the transaction | Keeps the defence in depth of D6. A stored token expires after 15 min, so a transaction pending longer could never be re-evaluated. One more service account, created by an ADMIN like the simulator's (D47) |
 | D56 | 2026-11-29 | The `EN_ATTENTE` job (every 30 s, every replica) claims rows in one statement: `UPDATE … SET last_attempt_at = now() WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED LIMIT 50) RETURNING id`, only for rows older than 10 s (`min-age`) and not tried in the last 10 s. It stops when the risk circuit is open. V2 adds `correlation_id` (the creating request's id, reused by the job's risk call and event) and `last_attempt_at` | ShedLock / one leader replica; hold `FOR UPDATE` during the HTTP call; no claim at all | No lock is held during the 2 s call and two replicas never take the same row in a tick. `min-age` leaves the creating request time to finish. A double call stays harmless: risk is idempotent on `transactionId` and the transition only applies from `EN_ATTENTE` |
 | D57 | 2026-11-29 | `modelVersion` on transactions and `transaction.decided.*` events is `modelName:modelVersion` (`fraud-detector:8`), built from risk's `Assessment`, which returns them apart. A `review.completed` for an unknown transaction or one not `EN_REVUE` is logged and acknowledged; a payload without `transactionId`/`finalDecision` goes to the DLQ after the retries | Copy risk's bare `modelVersion` (`8`); DLQ every unexpected `review.completed` | The transaction contract and events.md already show `fraud-detector:8`. An out-of-order or replayed review must not loop through the DLQ; a malformed one is a bug worth seeing there |
+| D58 | 2026-12-05 | **Montée MLflow 3.18.0** (CVE-2026-53995) : image serveur `v3.18.0-full`, `mlflow`/`mlflow-skinny`/`mlflow-tracing` dans `ml/`, `mlflow-skinny` dans `ml-service/`, `PIP_REQUIREMENTS` de l'artefact modèle, après `pg_dump` du schéma `mlflow` + copie du PVC et répétition complète sur une copie restaurée | Backport interne `3.17.2+fintech.security.1` ; rester en 3.17.2 avec dérogation écrite | Seule 3.18.0 ferme l'avis et remet `Security scans` au vert sans exception : le job lit les déclarations de version, donc un backport reste détecté, exige une exemption, et laisse l'image serveur déployée non corrigée |
 
 ## D48 — autorisation conditionnelle de seconde mesure
 
@@ -285,3 +286,51 @@ failed » sans nouvelle entrée `failed` ; rejeu refusé ; concurrence : une seu
 réservation ; interruption entre les deux écritures : relance et ancienne
 dérogation refusées, nouvelle dérogation acceptée ; `completed` refuse même avec
 dérogation. Responsable : P3 (Omar).
+
+## D58 — Montée MLflow 3.18.0 pour CVE-2026-53995
+
+_Numérotée D58 : D54 à D57 ont été prises par #140 (transaction-service)._
+
+**Constat.** Le job `Security scans` exécute `trivy fs` sur le dépôt : il lit
+`ml/requirements.txt`, `ml/requirements.lock.txt` et
+`ml-service/requirements.txt`, jamais les images construites. Tant que ces
+fichiers déclarent 3.17.x, le job reste rouge, quelle que soit la correction
+apportée au code. L'avis GHSA-wqmh-qccw-pqwf ne connaît qu'une version corrigée,
+**3.18.0** ; 3.17.2 y figure comme vulnérable.
+
+**Décision.** Monter les trois distributions MLflow côté `ml/`, la distribution
+`mlflow-skinny` côté `ml-service/`, les `PIP_REQUIREMENTS` de l'artefact modèle
+(`ml/src/model/registry.py`) et l'image serveur sur `v3.18.0-full`, dans une PR
+unique. Aucune exception de scan, aucun `.trivyignore`, aucun changement de
+seuil : la montée doit rendre le job vert par la seule version déclarée.
+
+**Répétition avant production (5 décembre).** `pg_dump -n mlflow` du cluster
+(27 Ko compressé, 65 tables, tête Alembic `dc11669786a5`), restauration dans une
+instance `postgres:17-alpine` jetable, puis démarrage du serveur 3.18.0 sur la
+copie : migration vers `f4a9b2c7d1e6`, `/health` OK, et comptes identiques avant
+et après (6 expériences, 32 runs, 313 métriques, 77 paramètres, 433 tags,
+2 modèles enregistrés, 6 versions, 79 tags de version). Le registre reste
+intact (`fraud-detector` v1 `@champion`, v3 `@challenger`), `@challenger` se
+charge sous 3.18.0 et reproduit les ensembles de prédiction de la fixture
+100 cas. Suites complètes avec 3.18.0 : 564 tests `ml/`, 36 tests `ml-service`,
+même collecte qu'en 3.17.2. La répétition a été refaite avec l'image officielle
+`ghcr.io/mlflow/mlflow:v3.18.0-full` (digest `sha256:a8459ca0…`) sur une seconde
+copie : migration, registre et 100/100 prédictions identiques.
+
+**Retour arrière.** MLflow ne rétrograde pas son schéma : le retour arrière est
+la restauration du dump et le retour à l'image 3.17.2, pas un `downgrade`
+Alembic. Les artefacts D48 restent archivés hors cluster et le registre est
+reconstructible depuis `candidate_model.joblib` (SHA-256 `aa1565ca…`).
+
+**Alternatives écartées.** Le backport interne `3.17.2+fintech.security.1`
+(correct, testé : validateurs identiques à 3.18.0, 41 tests upstream verts) ne
+peut pas fermer le job, puisque le scan compare la version déclarée ; il
+imposerait une exemption, un index privé et une image serveur reconstruite.
+Rester en 3.17.2 supposerait une dérogation écrite avec propriétaire et date, et
+un rapport qui assume un gate de sécurité rouge à la soutenance.
+
+**Portée réelle de la faille.** Le serveur tourne en backend PostgreSQL
+(`--backend-store-uri`), pas `FileStore` : le chemin d'attaque de l'avis n'est
+pas actif dans notre déploiement, ce qui borne le risque de la montée au seul
+schéma. Responsable : P1 (Omar) pour les pins et la validation ML, DevOps pour
+l'image et le redéploiement.

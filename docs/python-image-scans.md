@@ -30,28 +30,6 @@ deux images. Aucun resultat de scan Trivy n'a encore ete fourni pour ces images.
 
 ## Validation CI et preuves
 
-### Mise a jour du 6 decembre 2026
-
-Le scan fourni detectait CVE-2026-53995 (HIGH) dans MLflow 3.17.2. L'avis
-[GHSA-wqmh-qccw-pqwf](https://github.com/advisories/GHSA-wqmh-qccw-pqwf)
-indique MLflow 3.18.0 comme version corrigee. Les dependances, verrou et images
-MLflow sont mis a niveau vers la version officielle 3.18.0 dans la branche de
-travail. Les scans filesystem et images locaux sont sans findings HIGH/CRITICAL.
-Voir [la validation des dependances CI](ci-dependency-refresh.md) pour le detail
-des tests et leur perimetre. Aucun deploiement distant n'est effectue.
-
-Avant une mise a niveau du serveur partage, sauvegarder la base metadata et le
-stockage d'artefacts, repeter la migration sur une restauration, puis executer
-`mlflow db upgrade <database-url>` avec MLflow 3.18.0 pendant une maintenance
-planifiee. Ne pas tenter de downgrade de la base migree.
-
-### Historique de la correction precedente (remplacee)
-
-Le premier retour CI signalait MLflow 3.17.1, et Trivy indiquait 3.17.2 comme
-correctif alors connu. Cette approche historique a ete depassee par la revision
-de l'avis : la cible actuelle est l'officiel MLflow 3.18.0, pas 3.17.2. Les
-resultats de cette ancienne etape ne sont pas la preuve de validation de la
-correction actuelle.
 
 Apres ouverture de la PR, verifier les deux jobs :
 
