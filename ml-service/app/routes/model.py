@@ -165,8 +165,14 @@ def _model_version(info: Any) -> Any:
     return client.get_model_version_by_alias(info.name, str(info.version))
 
 
-def _run_evaluation_metrics(client: Any, run_id: str) -> tuple[dict[str, float], dict[str, str], str]:
-    """Read metrics from a run, following ``mlflow.parentRunId`` once."""
+def _run_evaluation_metrics(
+    client: Any, run_id: str
+) -> tuple[dict[str, float], dict[str, str], str]:
+    """Read metrics from a run, its parent, or its ``5_evaluate`` child.
+
+    The D48 pipeline logs metrics on the nested ``5_evaluate`` run, so a parent
+    run with no metrics falls back to that child instead of reporting nothing.
+    """
 
     run = client.get_run(run_id)
     metrics = dict(run.data.metrics)
@@ -178,7 +184,37 @@ def _run_evaluation_metrics(client: Any, run_id: str) -> tuple[dict[str, float],
             metrics = dict(parent.data.metrics)
             tags = {**parent.data.tags, **tags}
             run_id = parent_id
+            run = parent
+    if not any(key in metrics for key in _EVALUATION_METRICS):
+        children = client.search_runs(
+            [run.info.experiment_id],
+            filter_string=f"tags.`mlflow.parentRunId` = '{run_id}'",
+        )
+        child = next(
+            (
+                candidate
+                for candidate in children
+                if str(candidate.data.tags.get("mlflow.runName", "")).startswith(
+                    "5_evaluate"
+                )
+            ),
+            None,
+        )
+        if child is not None:
+            metrics = dict(child.data.metrics)
+            tags = {**tags, **child.data.tags}
+            run_id = child.info.run_id
     return metrics, tags, run_id
+
+
+def _ci(metrics: dict[str, float], key: str) -> list[float] | None:
+    """Percentile CI logged by the D48 publication (``<metric>_ci95_low/high``)."""
+
+    low = metrics.get(f"{key}_ci95_low")
+    high = metrics.get(f"{key}_ci95_high")
+    if low is None or high is None:
+        return None
+    return [float(low), float(high)]
 
 
 def _performance_from_registry(info: Any) -> dict[str, Any] | None:
@@ -189,7 +225,11 @@ def _performance_from_registry(info: Any) -> dict[str, Any] | None:
 
         client = MlflowClient()
         version = _model_version(info)
-        metrics, tags, run_id = _run_evaluation_metrics(client, version.run_id)
+        # A promoted version may point at the run that measured it (D48 lives in
+        # a pipeline run, not on the registry run).
+        version_tags = getattr(version, "tags", {}) or {}
+        target_run_id = str(version_tags.get("evaluation_run_id") or version.run_id)
+        metrics, tags, run_id = _run_evaluation_metrics(client, target_run_id)
     except Exception as exc:  # noqa: BLE001 - performance is best effort
         logger.warning("Unable to read performance from MLflow: %s", exc)
         return None
@@ -205,21 +245,33 @@ def _performance_from_registry(info: Any) -> dict[str, Any] | None:
             if key in tags
         },
         "final_test_evaluation": {
-            "pr_auc": {"value": metrics.get("pr_auc")},
-            "roc_auc": {"value": metrics.get("roc_auc")},
-            "brier_score": {"value": metrics.get("brier_score")},
+            "pr_auc": {
+                "value": metrics.get("pr_auc"),
+                "ci_95": _ci(metrics, "pr_auc"),
+            },
+            "roc_auc": {
+                "value": metrics.get("roc_auc"),
+                "ci_95": _ci(metrics, "roc_auc"),
+            },
+            "brier_score": {
+                "value": metrics.get("brier_score"),
+                "ci_95": _ci(metrics, "brier_score"),
+            },
             "conformal_metrics": {
                 "alpha": metrics.get("alpha", info.alpha),
                 "coverage_legit": metrics.get("conformal_coverage_legit"),
+                "coverage_legit_ci_95": _ci(metrics, "coverage_legitimate"),
                 "coverage_fraud": metrics.get("conformal_coverage_fraud"),
+                "coverage_fraud_ci_95": _ci(metrics, "coverage_fraud"),
                 "coverage_global": metrics.get("conformal_coverage"),
                 "review_rate": metrics.get("review_rate"),
+                "review_rate_ci_95": _ci(metrics, "review_rate"),
                 "automation_rate": metrics.get("automation_rate"),
                 "auto_error_rate": metrics.get("auto_error_rate"),
             },
             "latency_p95_sec": metrics.get("latency_p95_sec"),
-            "n_test": metrics.get("n_test"),
-            "n_test_fraud": metrics.get("n_test_fraud"),
+            "n_test": metrics.get("n_test", metrics.get("n_transactions")),
+            "n_test_fraud": metrics.get("n_test_fraud", metrics.get("fraud_count")),
         },
     }
 
