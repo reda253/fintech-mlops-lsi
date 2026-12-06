@@ -38,7 +38,7 @@ _RUNTIME_FILES = (
 )
 
 PIP_REQUIREMENTS = [
-    "mlflow-skinny==3.17.2",
+    "mlflow-skinny==3.18.0",
     "numpy==2.4.6",
     "pandas==3.0.6",
     "scikit-learn==1.9.1",

@@ -66,9 +66,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D55 | 2026-11-29 | Calls to `/internal/**` forward the caller's JWT (D33, D34). Outside a request (the re-evaluation job) transaction-service uses its own SIMULATEUR service account (`TX_SERVICE_USERNAME` / `TX_SERVICE_PASSWORD`, Sealed Secret), logs in through `POST /api/v1/auth/login` on auth-service and reuses the token until 1 min before `exp` | Open `/internal/**` without a token and rely on the NetworkPolicy only; store the caller's token with the transaction | Keeps the defence in depth of D6. A stored token expires after 15 min, so a transaction pending longer could never be re-evaluated. One more service account, created by an ADMIN like the simulator's (D47) |
 | D56 | 2026-11-29 | The `EN_ATTENTE` job (every 30 s, every replica) claims rows in one statement: `UPDATE … SET last_attempt_at = now() WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED LIMIT 50) RETURNING id`, only for rows older than 10 s (`min-age`) and not tried in the last 10 s. It stops when the risk circuit is open. V2 adds `correlation_id` (the creating request's id, reused by the job's risk call and event) and `last_attempt_at` | ShedLock / one leader replica; hold `FOR UPDATE` during the HTTP call; no claim at all | No lock is held during the 2 s call and two replicas never take the same row in a tick. `min-age` leaves the creating request time to finish. A double call stays harmless: risk is idempotent on `transactionId` and the transition only applies from `EN_ATTENTE` |
 | D57 | 2026-11-29 | `modelVersion` on transactions and `transaction.decided.*` events is `modelName:modelVersion` (`fraud-detector:8`), built from risk's `Assessment`, which returns them apart. A `review.completed` for an unknown transaction or one not `EN_REVUE` is logged and acknowledged; a payload without `transactionId`/`finalDecision` goes to the DLQ after the retries | Copy risk's bare `modelVersion` (`8`); DLQ every unexpected `review.completed` | The transaction contract and events.md already show `fraud-detector:8`. An out-of-order or replayed review must not loop through the DLQ; a malformed one is a bug worth seeing there |
-| D58 | 2026-12-06 | risk-service reads the customer profile with 500 ms, 1 retry (not on 4xx) and its own circuit breaker, and caches it 10 min (Caffeine). If the profile is unknown (`404`) or unavailable and not cached, the decision is REVUE `CLIENT_INDISPONIBLE` and ml-service is not called. Every assessment that ends in REVUE opens an `OUVERTE` review in the same DB transaction | Fail the call (`503`) so transaction-service keeps it `EN_ATTENTE`; call the model with partial customer fields | The contract promises "always a decision" and never auto-approves. The model needs all six customer fields (D34), so guessing them would skew it. A review is the safe outcome and a human sees it |
-| D59 | 2026-12-06 | risk → ml-service: connect 200 ms, read 800 ms, 1 retry only when the request never reached ml-service (connection refused, empty response), breaker named `ml-service` (50 % of 20 calls, open 30 s). A 4xx/5xx, a timeout, an open circuit or a `200` the policy cannot use (set not a subset of {0,1}, probability or uncertainty outside [0,1], unknown `uncertainty_level`, missing model name/version) all give REVUE `ML_INDISPONIBLE` with null model fields, and count as breaker failures. `model.version` is stored as an opaque string | Retry timeouts and 5xx; trust any `200`; decide on `prediction` or `fraud_probability` when the set is unreadable | A timeout already used the 800 ms budget and a retry would exceed transaction's 2 s. A malformed answer is a model bug: deciding on it could auto-approve. The Grafana panels and alerts match `.*ml.*`. The served version changes without risk knowing (D48 handoff) |
-| D60 | 2026-12-06 | `PooledHttp` (per-client pool, timeouts, 30 s connection lifetime, no automatic retry) and `CallerTokenInterceptor` (forwards the caller's JWT) move to `common` (`ma.fintech.common.http`, `httpclient5` optional). Retries are done by each client, which knows which failures are safe to repeat | Copy them into each service; let HttpClient retry | One copy instead of one per service, as CLAUDE.md asks for shared plumbing. HttpClient cannot tell a safe retry from an unsafe one |
+
 
 ## D48 — autorisation conditionnelle de seconde mesure
 
@@ -288,3 +286,51 @@ failed » sans nouvelle entrée `failed` ; rejeu refusé ; concurrence : une seu
 réservation ; interruption entre les deux écritures : relance et ancienne
 dérogation refusées, nouvelle dérogation acceptée ; `completed` refuse même avec
 dérogation. Responsable : P3 (Omar).
+
+## D58 — Montée MLflow 3.18.0 pour CVE-2026-53995
+
+_Numérotée D58 : D54 à D57 ont été prises par #140 (transaction-service)._
+
+**Constat.** Le job `Security scans` exécute `trivy fs` sur le dépôt : il lit
+`ml/requirements.txt`, `ml/requirements.lock.txt` et
+`ml-service/requirements.txt`, jamais les images construites. Tant que ces
+fichiers déclarent 3.17.x, le job reste rouge, quelle que soit la correction
+apportée au code. L'avis GHSA-wqmh-qccw-pqwf ne connaît qu'une version corrigée,
+**3.18.0** ; 3.17.2 y figure comme vulnérable.
+
+**Décision.** Monter les trois distributions MLflow côté `ml/`, la distribution
+`mlflow-skinny` côté `ml-service/`, les `PIP_REQUIREMENTS` de l'artefact modèle
+(`ml/src/model/registry.py`) et l'image serveur sur `v3.18.0-full`, dans une PR
+unique. Aucune exception de scan, aucun `.trivyignore`, aucun changement de
+seuil : la montée doit rendre le job vert par la seule version déclarée.
+
+**Répétition avant production (5 décembre).** `pg_dump -n mlflow` du cluster
+(27 Ko compressé, 65 tables, tête Alembic `dc11669786a5`), restauration dans une
+instance `postgres:17-alpine` jetable, puis démarrage du serveur 3.18.0 sur la
+copie : migration vers `f4a9b2c7d1e6`, `/health` OK, et comptes identiques avant
+et après (6 expériences, 32 runs, 313 métriques, 77 paramètres, 433 tags,
+2 modèles enregistrés, 6 versions, 79 tags de version). Le registre reste
+intact (`fraud-detector` v1 `@champion`, v3 `@challenger`), `@challenger` se
+charge sous 3.18.0 et reproduit les ensembles de prédiction de la fixture
+100 cas. Suites complètes avec 3.18.0 : 564 tests `ml/`, 36 tests `ml-service`,
+même collecte qu'en 3.17.2. La répétition a été refaite avec l'image officielle
+`ghcr.io/mlflow/mlflow:v3.18.0-full` (digest `sha256:a8459ca0…`) sur une seconde
+copie : migration, registre et 100/100 prédictions identiques.
+
+**Retour arrière.** MLflow ne rétrograde pas son schéma : le retour arrière est
+la restauration du dump et le retour à l'image 3.17.2, pas un `downgrade`
+Alembic. Les artefacts D48 restent archivés hors cluster et le registre est
+reconstructible depuis `candidate_model.joblib` (SHA-256 `aa1565ca…`).
+
+**Alternatives écartées.** Le backport interne `3.17.2+fintech.security.1`
+(correct, testé : validateurs identiques à 3.18.0, 41 tests upstream verts) ne
+peut pas fermer le job, puisque le scan compare la version déclarée ; il
+imposerait une exemption, un index privé et une image serveur reconstruite.
+Rester en 3.17.2 supposerait une dérogation écrite avec propriétaire et date, et
+un rapport qui assume un gate de sécurité rouge à la soutenance.
+
+**Portée réelle de la faille.** Le serveur tourne en backend PostgreSQL
+(`--backend-store-uri`), pas `FileStore` : le chemin d'attaque de l'avis n'est
+pas actif dans notre déploiement, ce qui borne le risque de la montée au seul
+schéma. Responsable : P1 (Omar) pour les pins et la validation ML, DevOps pour
+l'image et le redéploiement.
