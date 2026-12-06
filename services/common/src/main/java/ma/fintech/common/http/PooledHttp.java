@@ -1,8 +1,7 @@
-package ma.fintech.transaction.client;
+package ma.fintech.common.http;
 
 import java.time.Duration;
 
-import ma.fintech.transaction.config.TransactionProperties.Client;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -16,18 +15,19 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 /**
  * One connection pool per downstream service, with its own timeouts. Connections live at most
  * {@code timeToLive} (30 s): a K8s Service balances connections, not requests, so a long-lived pool
- * would stick to the pods that were up when it opened (§9.6). Automatic retries are off: §3.6 says
- * "no retry" on these calls.
+ * would stick to the pods that were up when it opened (§9.6). Automatic retries are off: the few
+ * retries §3.6 allows are done by the caller, which knows which failures are safe to repeat (D60).
  */
 public final class PooledHttp {
 
     private PooledHttp() {
     }
 
-    public static HttpComponentsClientHttpRequestFactory factory(Client client, Duration timeToLive) {
+    public static HttpComponentsClientHttpRequestFactory factory(Duration connectTimeout, Duration readTimeout,
+                                                                 Duration timeToLive) {
         ConnectionConfig connection = ConnectionConfig.custom()
-                .setConnectTimeout(Timeout.of(client.connectTimeout()))
-                .setSocketTimeout(Timeout.of(client.readTimeout()))
+                .setConnectTimeout(Timeout.of(connectTimeout))
+                .setSocketTimeout(Timeout.of(readTimeout))
                 .setTimeToLive(TimeValue.of(timeToLive))
                 .build();
         PoolingHttpClientConnectionManager pool = PoolingHttpClientConnectionManagerBuilder.create()
@@ -36,8 +36,8 @@ public final class PooledHttp {
                 .setMaxConnPerRoute(100)
                 .build();
         RequestConfig request = RequestConfig.custom()
-                .setResponseTimeout(Timeout.of(client.readTimeout()))
-                .setConnectionRequestTimeout(Timeout.of(client.connectTimeout()))
+                .setResponseTimeout(Timeout.of(readTimeout))
+                .setConnectionRequestTimeout(Timeout.of(connectTimeout))
                 .build();
         CloseableHttpClient http = HttpClients.custom()
                 .setConnectionManager(pool)

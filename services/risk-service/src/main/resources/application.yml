@@ -9,6 +9,8 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/fintech}
     username: ${DB_USER:risk_user}
     password: ${DB_PASSWORD:risk_pwd}
+    hikari:
+      schema: risk              # plain-JDBC outbox and processed_events (D49)
   jpa:
     open-in-view: false
     hibernate:
@@ -20,6 +22,10 @@ spring:
     schemas: risk
     default-schema: risk
     create-schemas: false       # schema + user created by deploy/sql/00_schemas_users.sql
+  data:
+    web:
+      pageable:
+        max-page-size: 200
 
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
@@ -32,6 +38,33 @@ spring:
       resourceserver:
         jwt:
           jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+fintech:
+  outbox:
+    enabled: true               # review.completed goes through the outbox (D15)
+
+# Timeouts, retries and breaker from §3.6 / docs/architecture.md.
+risk:
+  clients:
+    customer:
+      base-url: ${CUSTOMER_URL:http://localhost:8082}
+      connect-timeout: 200ms
+      read-timeout: 500ms
+      retries: 1                # GET, safe to repeat
+    ml:
+      base-url: ${ML_URL:http://localhost:8000}
+      connect-timeout: 200ms
+      read-timeout: 800ms
+      retries: 1                # connection errors only (D59)
+    connection-time-to-live: 30s
+  circuit-breaker:            # same settings for ml-service and customer-service
+    sliding-window-size: 20
+    minimum-number-of-calls: 20
+    failure-rate-threshold: 50
+    open-duration: 30s
+  profile-cache:
+    ttl: 10m
+    max-size: 100000
 
 server:
   port: 8084
