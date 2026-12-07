@@ -217,9 +217,9 @@ The gate report must carry **exactly the six gates**, each explicitly `true`, pl
 
 The served version is **pinned in Git** (D20, §5.5): the promotion PR changes `MODEL_URI` from `models:/fraud-detector/<old>` to `models:/fraud-detector/<new>`, so every promotion is a reviewable diff and **rollback is `git revert` of that PR** followed by a rollout restart. Moving the `champion` alias (the step above) records the promoted version in MLflow; it does not change what is served. Either way a running pod keeps its cached model, so `kubectl -n ml rollout restart deployment/ml-service` is what actually loads the new version. The full procedure, failure modes and evidence checklist are in [`docs/model-promotion-runbook.md`](docs/model-promotion-runbook.md).
 
-### 3.7 Governance: why version 1 is still `PROVISIONAL`
+### 3.7 Governance: champion status and what is still open
 
-Passing the gates is necessary, not sufficient. `fraud-detector/1` stays provisional because two conditions are still open: the single approved final measurement (D48) and the P4/P1 sign-off.
+Two records are involved and they are not interchangeable: the **registry** says which version carries the `champion` alias, and the **written acceptance** says whether keeping it there is approved. `fraud-detector/1` carries `status=CHAMPION` and the `champion` alias; the alias was moved on 27 November without written agreement, and **D52 does not regularise it** — D52 is still a proposition, waiting for P1/P2 to accept it with the approvers' names, a date and an alert threshold. The [D48 report](docs/d48_results.md) records `registry_smoke=UNVERIFIED` and `promotion_ready=false`. An alias is evidence of what the registry serves, never evidence of an approval.
 
 | Decision | Effect |
 |---|---|
@@ -228,13 +228,21 @@ Passing the gates is necessary, not sufficient. `fraud-detector/1` stays provisi
 | **D46** | Internal chronological splits: 50/50 calibrator fit/selection, 50/25/25 conformal fit/α choice/evaluation |
 | **D48** | Authorises **one** second post-hoc, non-independent measurement of the frozen D44 candidate (bootstrap CIs and fairness audit missing on 10 November). One `completed` entry consumes it; no rerun under another reason or revision label |
 
+Passing the gates is necessary, not sufficient. Still open before the registry record can be called approved:
+
+- **D52 acceptance, in writing, by P1 and P2.** No numeric minimum group size and no binary fairness threshold is approved today; the proposed alert level (F/M auto-block gap > 5 points, review-rate ratio > 2) is a proposal, not a criterion.
+- **An explicit decision on `champion`.** Either keep `v1` under its known disparity — the automatic fraud-block rate is 94.42 % for F against 98.17 % for M, a 3.75-point gap, 95 % CI [2.19; 5.32] — or promote the challenger once it has passed the same gates and the same parity checks.
+- **One promotion exercised end to end through Git** (D20). The 27 November move was a manual registry operation, so the auto-opened PR, the `git revert` rollback and the post-rollout alias step have not been exercised on `fraud-detector` itself yet.
+- **`evaluation_run_id` written at promotion time.** `/api/v1/ml/performance` reads it from the version's tags; it is a tag, not a gate, so a promotion that skips it leaves the endpoint `unavailable` even though the model serves correctly.
+
 The final test set is read by exactly one program (`evaluate_final_candidate.py`), the prediction journal is reserved before the source is opened, and the measurement never promotes anything. Details and the approved protocol fingerprint are in [`docs/decisions.md`](docs/decisions.md) and [`ml/README.md`](ml/README.md).
 
 ### 3.8 Verified state
 
-- Model registry: `fraud-detector` version `1`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `status=PROVISIONAL`, alias `challenger`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, no `champion` alias.
-- Serving: `ml-service` 2/2 pods, live ConfigMap `MODEL_MODE=real` and `MODEL_URI=models:/fraud-detector/1`; `/api/v1/ml/model` reports `version=1`, `algorithm=xgboost-calibrated`, `alpha=0.02`, `mode=real`.
-- Tests: `ml/tests` 498, `ml-service/tests` 36, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean.
+- **Model registry.** `fraud-detector` version `1` — `status=CHAMPION`, alias `champion`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, `alpha=0.02`. Version `2` is `PROVISIONAL` without an alias (run `0f2903fdf8b14452b1ed4751d311c13d`) and version `3` is `PROVISIONAL` with `challenger` (run `0d0cb4391b514f5694a0dfb1fc95bf65`, no `evaluation_run_id`); the three share the same candidate digest, so the challenger differs from the champion by its provenance record, not by its weights.
+- **Serving.** `ml-service` runs 2/2 pods on `fraud-detector/1`: `/api/v1/ml/model` reports `version=1`, `algorithm=xgboost-calibrated`, `alpha=0.02`, `mode=real`, and `/api/v1/ml/performance` returns `status=ready` from run `7c4ef7e5ee714628867d62cbd8807b37` (the `5_evaluate` child of `cbb1cf0f…`): PR-AUC `0.8755` [0.8638; 0.8867], coverage `0.9796` legitimate / `0.9613` fraud, review rate `0.69 %`. The served version is pinned in Git (`MODEL_URI=models:/fraud-detector/1`, D20); the alias is registry metadata and never the serving reference.
+- **Parity.** The 100-case synthetic reference ([`reference_100_synthetic.json`](ml/tests/fixtures/reference_100_synthetic.json), `12657889…`) reproduces exactly from the registry artifact of version `3`: 0 mismatch, 34 `[0]`, 35 `[1]`, 31 `[]`. The same check is repeated on any version before it is served. It validates the serving contract, not performance or fairness.
+- **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58) and CI runs the suites on it; the cluster upgrade is applied with `kubectl apply -k deploy/k8s/ml`, and its Alembic step (`dc11669786a5` → `f4a9b2c7d1e6`) has no downgrade, which is why it is rehearsed on a dump and a PVC copy first.
 
 ## 4. DevOps
 _TODO (P4)_
