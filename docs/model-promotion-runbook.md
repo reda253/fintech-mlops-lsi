@@ -2,9 +2,10 @@
 
 Owner: P3 (`@omar-aouichi`). Applies to `fraud-detector` in the `ml` namespace.
 
-Promotion moves the `champion` alias to the version that was measured. Rollback
-moves it back. Both are registry operations; neither retrains, re-registers nor
-edits a model artifact.
+Promotion moves the `champion` alias to the version that was measured **and**
+pins that version in the ml-service ConfigMap. Rollback reverts the ConfigMap PR
+and moves the alias back. Neither retrains, re-registers nor edits a model
+artifact.
 
 ## Invariants
 
@@ -21,8 +22,9 @@ edits a model artifact.
 4. **Passing the gates is not permission to promote.** Production promotion also
    requires the single approved D48 measurement and the P4/P1 sign-off
    (`docs/decisions.md`, D48).
-5. **The alias alone changes nothing in a running pod.** `ml-service` caches the
-   model at startup; a rollout restart is what makes the new version served.
+5. **The served version is the ConfigMap, not the alias.** `ml-service` caches
+   the model at startup; an apply alone changes nothing, and a rollout restart
+   is what makes the new version served.
 6. **Capture the evidence.** An alias move without a recorded before/after is not
    auditable.
 
@@ -334,16 +336,21 @@ serving it: re-run the probe parity of §2.4 against the new version, compare it
 `threshold_legit`/`threshold_fraud`/`alpha` tags with the previous version, and
 record why the re-packaging was necessary.
 
-### 3.4 Point the deployment at the alias
+### 3.4 Pin the promoted version in Git
 
 One PR on `deploy/k8s/ml-service/configmap.yaml`:
 
 ```yaml
 MODEL_MODE: "real"
-MODEL_URI: "models:/fraud-detector@champion"
+MODEL_URI: "models:/fraud-detector/<n>"
 ```
 
-Then roll the pods — the alias is not observed by a running pod:
+This diff is what Argo CD deploys and what `git revert` restores (D20). The
+`champion` alias is registry metadata: moving it in §3.3 records the promoted
+version, but it never changes what a pod loads.
+
+Then roll the pods — the ConfigMap is read at startup, so an apply alone does
+not reload the model:
 
 ```bash
 kubectl -n ml rollout restart deployment/ml-service
@@ -395,27 +402,32 @@ check the rollout, then `kubectl -n ml logs deploy/ml-service | tail -40`.
 
 The target is the version that was served before the promotion (`1` today).
 
-```bash
-python - <<'PY'
-from mlflow import MlflowClient
-c = MlflowClient()
-c.set_registered_model_alias("fraud-detector", "champion", "1")
-print("champion ->", c.get_model_version_by_alias("fraud-detector", "champion").version)
-PY
+**Rollback is a Git revert** (D20): the promotion PR is the only object that
+changed the served version.
 
+```bash
+git revert <promotion-merge-commit-sha>
+# merge the revert, then:
 kubectl -n ml rollout restart deployment/ml-service
 kubectl -n ml rollout status deployment/ml-service --timeout=180s
 ```
 
+The ConfigMap returns to the previous `MODEL_URI` and the pods load it. Move
+the `champion` alias back as well, so the registry record matches what is
+served:
+
+```bash
+python -m ml.scripts.register_champion \
+  --promote-version <previous> --model-name fraud-detector \
+  --gates <previous-quality-gates.json>
+```
+
+If the revert cannot be merged during an incident, patch the live ConfigMap to
+the previous version, restart, and reconcile Git immediately afterwards — an
+out-of-band patch is a break-glass action, not the rollback procedure.
+
 Then repeat the four checks of §3.5. The rollback is complete when
 `/api/v1/ml/model` reports the previous version and `ml_model_info` matches it.
-
-**GitOps does not roll this back by itself.** Reverting the promotion PR reverts
-the *ConfigMap*; once `MODEL_URI` is `models:/fraud-detector@champion`, the
-ConfigMap is unchanged by a promotion, so a `git revert` restores nothing about
-the served model. The alias is the object that moved. If the revert matters for
-the record, do both: move the alias back **and** revert the PR that introduced
-the alias reference.
 
 ## 5. Failure modes
 

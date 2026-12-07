@@ -25,19 +25,21 @@ The `ml-service-config` ConfigMap controls where predictions come from:
 | Mode | Config | Behaviour |
 |---|---|---|
 | Mock | `MODEL_MODE: "mock"`, `MODEL_URI: ""` | Deterministic amount heuristic, no MLflow dependency |
-| Real | `MODEL_MODE: "real"`, `MODEL_URI: "models:/fraud-detector@champion"` | Loads the packaged pyfunc artifact from MLflow, `alpha` from model metadata |
+| Real | `MODEL_MODE: "real"`, `MODEL_URI: "models:/fraud-detector/<n>"` | Loads the packaged pyfunc artifact from MLflow, `alpha` from model metadata |
 
-The committed ConfigMap stays **mock** until a model has passed every quality gate and owns the `champion` alias. Promote in two steps:
+The committed ConfigMap serves the version **pinned in Git** (D20, §5.5). Promote in two steps:
 
 1. Register the candidate as a provisional version with the `challenger` alias.
-2. After the registry and non-regression gates pass, run `register_champion.py --promote --gates <report>` to move `champion`, then switch the ConfigMap to:
+2. After the registry and non-regression gates pass, run `register_champion.py --promote-version <n> --gates <report>` to move `champion`, then open a PR that pins the ConfigMap on the exact version:
 
 ```yaml
 MODEL_MODE: "real"
-MODEL_URI: "models:/fraud-detector@champion"
+MODEL_URI: "models:/fraud-detector/<n>"
 ```
 
-A fresh Argo CD deployment therefore never depends on a hard-coded version that may not exist. For dashboard or rollback checks, the **live kind cluster** can be pointed at the synthetic validation model instead:
+The `champion` alias is governance metadata; the ConfigMap is what the pods load and what `git revert` restores. A fresh Argo CD deployment therefore never depends on an alias whose target can move under it — but it does depend on the pinned version existing in the registry.
+
+For dashboard or rollback drills, the **live kind cluster** can be pointed at the synthetic validation model instead:
 
 ```bash
 kubectl -n ml patch configmap ml-service-config --type merge \
@@ -45,7 +47,7 @@ kubectl -n ml patch configmap ml-service-config --type merge \
 kubectl -n ml rollout restart deploy/ml-service
 ```
 
-Do not commit that smoke URI. The production ConfigMap must use the stable alias `models:/fraud-detector@champion`.
+Do not commit that smoke URI. The production ConfigMap must name the exact `models:/fraud-detector/<n>` version served, never the `@champion` alias.
 
 ### Fail-safe behaviour
 
