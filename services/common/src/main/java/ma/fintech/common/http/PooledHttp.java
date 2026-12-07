@@ -16,7 +16,7 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
  * One connection pool per downstream service, with its own timeouts. Connections live at most
  * {@code timeToLive} (30 s): a K8s Service balances connections, not requests, so a long-lived pool
  * would stick to the pods that were up when it opened (§9.6). Automatic retries are off: the few
- * retries §3.6 allows are done by the caller, which knows which failures are safe to repeat (D60).
+ * retries §3.6 allows are done by the caller, which knows which failures are safe to repeat (D61).
  */
 public final class PooledHttp {
 

@@ -122,6 +122,26 @@ public class Assessment {
         return transactionId;
     }
 
+    public String getTransNum() {
+        return transNum;
+    }
+
+    public UUID getCustomerId() {
+        return customerId;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public LocalDateTime getTransDateTime() {
+        return transDateTime;
+    }
+
     public RiskDecision getDecision() {
         return decision;
     }
@@ -156,6 +176,11 @@ public class Assessment {
 
     public String getModelVersion() {
         return modelVersion;
+    }
+
+    /** {@code name:version} as transaction-service and the events show it (D57), null without a model answer. */
+    public String modelLabel() {
+        return modelName == null ? null : modelName + ":" + modelVersion;
     }
 
     public Double getMlLatencyMs() {

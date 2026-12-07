@@ -8,6 +8,6 @@ public enum DecisionReason {
     MODELE_INCERTAIN,
     /** ml-service down, slow, failing, circuit open or unreadable answer (fail-safe). */
     ML_INDISPONIBLE,
-    /** Customer profile unavailable and not cached (D58). */
+    /** Customer profile unavailable and not cached (D59). */
     CLIENT_INDISPONIBLE
 }

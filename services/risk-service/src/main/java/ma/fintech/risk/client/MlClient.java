@@ -17,7 +17,7 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Calls ml-service {@code /predict}: 800 ms, 1 retry on connection errors only, circuit breaker
- * (§3.6, D59). Never throws: any failure (down, slow, 4xx/5xx, open circuit, unreadable answer) is an
+ * (§3.6, D60). Never throws: any failure (down, slow, 4xx/5xx, open circuit, unreadable answer) is an
  * empty result, and the caller falls back to REVUE {@code ML_INDISPONIBLE}. Unreadable answers count as
  * failures for the breaker.
  */

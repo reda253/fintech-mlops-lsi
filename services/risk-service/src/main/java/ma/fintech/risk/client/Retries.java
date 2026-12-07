@@ -4,7 +4,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The few retries §3.6 allows, done by hand: the pools have automatic retries off (D60), and each
+ * The few retries §3.6 allows, done by hand: the pools have automatic retries off (D61), and each
  * caller says which failures are safe to repeat.
  */
 final class Retries {

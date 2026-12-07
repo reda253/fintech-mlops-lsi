@@ -26,7 +26,7 @@ import org.springframework.web.client.RestClient;
 @Configuration(proxyBeanMethods = false)
 public class ClientConfig {
 
-    /** Breaker names in Prometheus; the Grafana panels and alerts match {@code .*ml.*} (D59). */
+    /** Breaker names in Prometheus; the Grafana panels and alerts match {@code .*ml.*} (D60). */
     public static final String ML_BREAKER = "ml-service";
     public static final String CUSTOMER_BREAKER = "customer-service";
 
