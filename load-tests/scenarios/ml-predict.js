@@ -13,6 +13,7 @@
 
 import http from "k6/http";
 import { check } from "k6";
+import { Trend } from "k6/metrics";
 import { randomBytes } from "k6/crypto";
 import { SharedArray } from "k6/data";
 import { contractIssues, expectedValues, isAllowedSet } from "./checks.mjs";
@@ -28,8 +29,10 @@ const EXPECTED = expectedValues({
 });
 
 // 200+ sustained TPS is the platform target; one /predict per transaction.
-// The strict 50 ms figure is the *model* p95 (ml_inference_duration_seconds);
-// the HTTP p95 below also contains FastAPI, JSON and the network hop.
+// The strict 50 ms figure is the *model* p95, which /predict reports as
+// inference_ms: it is recorded here as model_inference_ms and enforced as a
+// threshold on every profile except smoke. http_req_duration also contains
+// FastAPI, JSON framing and the network hop, so the two must not be conflated.
 const PROFILES = {
   smoke: {
     executor: "per-vu-iterations",
@@ -93,6 +96,10 @@ function buildOptions(name) {
   };
   if (name !== "smoke") {
     thresholds[`http_req_duration{scenario:${name}}`] = ["p(95)<50", "p(99)<150"];
+    // The 50 ms gate is about model-only latency, not the HTTP round trip.
+    // /predict returns its own measurement, so the load test can enforce the
+    // gate itself instead of depending on a Prometheus the cluster may not run.
+    thresholds.model_inference_ms = ["p(95)<50"];
     // An arrival-rate executor that cannot spawn enough VUs silently reports
     // fewer requests than requested; that is a finding, not a valid run.
     thresholds.dropped_iterations = ["count==0"];
@@ -106,6 +113,11 @@ function buildOptions(name) {
 }
 
 export const options = buildOptions(SCENARIO);
+
+// Model-only latency, as measured and reported by the service. This is the
+// number the 50 ms quality gate refers to; http_req_duration also carries
+// connection setup and JSON framing.
+const modelLatency = new Trend("model_inference_ms", true);
 
 const payloads = new SharedArray("predict payloads", () => {
   const parsed = JSON.parse(open(PAYLOADS_PATH));
@@ -151,6 +163,9 @@ export default function () {
   if (problems.length > 0) {
     console.warn(`/predict hors contrat: ${problems.join("; ")}`);
   }
+  if (parsed !== null && typeof parsed.inference_ms === "number") {
+    modelLatency.add(parsed.inference_ms);
+  }
 
   check(response, {
     "status is 200": (r) => r.status === 200,
@@ -178,6 +193,9 @@ export function handleSummary(data) {
   const rps = metrics.http_reqs?.values?.rate ?? 0;
   const checksPassed = metrics.checks?.values?.passes ?? 0;
   const checksFailed = metrics.checks?.values?.fails ?? 0;
+  const modelP95 = metrics.model_inference_ms?.values?.["p(95)"] ?? NaN;
+  const modelP99 = metrics.model_inference_ms?.values?.["p(99)"] ?? NaN;
+  const fmt = (value) => (Number.isFinite(value) ? `${value.toFixed(2)} ms` : "n/a");
 
   const summary = [
     `profile            ${SCENARIO}`,
@@ -186,8 +204,10 @@ export function handleSummary(data) {
     `checks             ${(checksRate * 100).toFixed(3)} % (${checksPassed} ok / ${checksFailed} ko)`,
     `http p95           ${p95.toFixed(2)} ms`,
     `http p99           ${p99.toFixed(2)} ms`,
+    `model p95          ${fmt(modelP95)}   (gate: < 50 ms, model-only)`,
+    `model p99          ${fmt(modelP99)}`,
     "",
-    "model-only p95 must be read from Prometheus:",
+    "Cross-check from Prometheus when the ServiceMonitor is installed:",
     '  histogram_quantile(0.95, sum by (le) (rate(ml_inference_duration_seconds_bucket[1m])))',
   ].join("\n");
 
