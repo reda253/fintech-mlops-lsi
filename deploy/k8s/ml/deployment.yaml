@@ -50,6 +50,18 @@ spec:
           ports:
             - name: http
               containerPort: 5000
+          # First boot, and the boot after a machine restart, runs the Alembic
+          # migrations and imports the whole ML stack: tens of seconds on a
+          # cold cluster. Without a startupProbe the liveness probe killed the
+          # container mid-boot (restartCount 39 on 2026-12-07) and, with one
+          # replica and strategy Recreate, took the registry down with it.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /health
