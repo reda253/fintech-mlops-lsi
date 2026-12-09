@@ -15,6 +15,23 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def remote_write_environment(endpoint, prometheus, environment):
+    """Keep credentials in the child environment and require the reviewed HTTPS origin."""
+    target, source = urlsplit(endpoint), urlsplit(prometheus)
+    if (target.scheme != 'https' or source.scheme != 'https' or not target.hostname
+            or target.netloc != source.netloc or target.username or target.password
+            or source.username or source.password or target.query or target.fragment
+            or source.query or source.fragment or source.path not in ('', '/')
+            or target.path != '/api/v1/write'):
+        raise ValueError('Remote write must use the reviewed Prometheus HTTPS origin and /api/v1/write')
+    if not all(environment.get('K6_PROMETHEUS_RW_' + key) for key in ('USERNAME', 'PASSWORD')):
+        raise ValueError('Scoped remote-write basic authentication is required')
+    return dict(environment, K6_PROMETHEUS_RW_SERVER_URL=endpoint,
+                K6_PROMETHEUS_RW_TREND_STATS='p(95),p(99),min,max',
+                K6_PROMETHEUS_RW_INSECURE_SKIP_TLS_VERIFY='false',
+                K6_INSECURE_SKIP_TLS_VERIFY='false')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--name', choices=['main', 'capacity-min', 'capacity-max'] + ['C' + str(i) for i in range(1, 10)], required=True)
@@ -26,6 +43,7 @@ def main():
     p.add_argument('--base-url')
     p.add_argument('--payloads', type=Path)
     p.add_argument('--prometheus')
+    p.add_argument('--remote-write-url')
     p.add_argument('--grafana')
     p.add_argument('--inject-after', type=int, default=180)
     p.add_argument('--seconds', type=int, default=30)
@@ -47,7 +65,7 @@ def main():
         return
     if args.context != 'kind-fintech' or args.generator_machine != 'second-machine':
         p.error('Official measurements require the reviewed shared context and a second generator machine')
-    required = [args.output, args.base_url, args.payloads, args.prometheus, args.grafana,
+    required = [args.output, args.base_url, args.payloads, args.prometheus, args.remote_write_url, args.grafana,
                 os.environ.get('GRAFANA_ANNOTATION_TOKEN'), os.environ.get('K6_USERNAME'), os.environ.get('K6_PASSWORD')]
     if not all(required) or not shutil.which('k6'):
         p.error('Output, fixture, trusted endpoint URLs, scoped tokens, k6 and SIMULATEUR credentials required')
@@ -90,9 +108,14 @@ def main():
     environment = dict(os.environ, BASE_URL=args.base_url, PAYLOADS=str(args.payloads.resolve()),
                        RUN_ID=args.name + '-' + uuid4().hex[:12],
                        PROFILE='main' if args.name == 'main' else 'normal')
+    try:
+        environment = remote_write_environment(args.remote_write_url, args.prometheus, environment)
+    except ValueError as error:
+        p.error(str(error))
     collect('before', 'begin')
     with (output/'k6.log').open('w', encoding='utf-8') as log:
         load = subprocess.Popen(['k6', 'run', '--out', 'json=timeseries.json',
+                                 '--out', 'experimental-prometheus-rw', '--tag', 'p4_run=' + environment['RUN_ID'],
                                  str(ROOT/'load-tests/scenarios/transactions.js')], cwd=output,
                                 env=environment, stdout=log, stderr=subprocess.STDOUT)
         try:
