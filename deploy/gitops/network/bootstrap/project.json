@@ -1,0 +1,34 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "AppProject",
+  "metadata": {
+    "name": "fintech-network",
+    "namespace": "argocd"
+  },
+  "spec": {
+    "sourceRepos": [
+      "https://github.com/reda253/fintech-mlops-lsi.git"
+    ],
+    "destinations": [
+      {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "fintech"
+      },
+      {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "ml"
+      },
+      {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "data"
+      }
+    ],
+    "clusterResourceWhitelist": [],
+    "namespaceResourceWhitelist": [
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy"
+      }
+    ]
+  }
+}
