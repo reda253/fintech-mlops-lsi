@@ -16,6 +16,7 @@ QUERIES = {
     'ready_replicas': 'kube_deployment_status_replicas_available',
     'desired_replicas': 'kube_horizontalpodautoscaler_status_desired_replicas',
     'model_latency_p95_seconds': 'histogram_quantile(0.95,sum by(le)(rate(ml_inference_duration_seconds_bucket[1m])))',
+    'transaction_http_p95_seconds': 'histogram_quantile(0.95,sum by(le)(rate(http_server_requests_seconds_bucket{namespace="fintech",pod=~"transaction-service.*",uri="/api/v1/transactions"}[1m])))',
     'restarts': 'kube_pod_container_status_restarts_total',
 }
 

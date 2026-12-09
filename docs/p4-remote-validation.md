@@ -1,5 +1,9 @@
 # P4 review and remote validation — 9 December 2026
 
+This is the initial December 9 checkpoint. See the newer
+[integration validation](p4-integration-validation.md) for the main merge,
+recovered API connectivity, HPA/PDB test, workflow sandbox and team handoff.
+
 Branch: `p4-gitops-ha-rollback`. Base: `aabefa6039c55b7e7326a5f082cacf318e3518e6`.
 The owner authorized local commits, feature-branch push, Draft PR creation and
 targeted CI fixes. Merge, shared deployment, migrations, Docker/WSL restarts

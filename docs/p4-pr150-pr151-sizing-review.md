@@ -1,5 +1,10 @@
 # P4 review — 8 December 2026
 
+Update, 9 December: PR150 and PR151 are now merged as `bb5332667baeb416964dd826a173876033405dd3`
+and `3c6fe6703f2c52f6182f7d8a0ebf6229ec1ad974`. Merge `be0a2b9` preserves the
+P4 branch and these two contributions. The review below describes their
+pre-merge state. No migration or rollout was performed by this update.
+
 ## PR 150: GO for review, migration still requires approval
 
 Reviewed HEAD `94bc81dd004c6ca3f1036bbd0f74b07ff30fbec9`:

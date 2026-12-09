@@ -1,6 +1,7 @@
 # P4 implementation branch — 8 December 2026
 
-**Current status:** see [9 December remote review](p4-remote-validation.md) and
+**Current status:** see [latest integration validation](p4-integration-validation.md),
+[9 December remote review](p4-remote-validation.md) and
 the [8 December validation and compliance report](p4-d24-validation-report.md).
 The sections below retain the earlier audit chronology; statements such as
 "not connected to E2E" and "network enforcement unproven" describe that earlier

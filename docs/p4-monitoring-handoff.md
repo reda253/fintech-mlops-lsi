@@ -1,5 +1,9 @@
 # Monitoring integration handoff for P5
 
+Latest integration evidence and remaining approvals are in
+[P4 infrastructure validation](p4-integration-validation.md). The observations
+below retain their original 8 December date.
+
 ## Verified preparation, 8 December 2026
 
 Reuse monitoring/k8s/kube-prometheus-stack-values.yaml and its dashboards,
@@ -67,3 +71,18 @@ Read-only collection:
 
 Collect repeatedly on Omar's actual context during identical 2/3/4/5-replica
 runs. No measurements are fabricated from this preparation.
+
+## Prepared k6 remote-write integration
+
+Official runs now require `--remote-write-url https://<reviewed-prometheus-host>/api/v1/write`
+and `K6_PROMETHEUS_RW_USERNAME` / `K6_PROMETHEUS_RW_PASSWORD` in the child
+environment. The URL must share the reviewed Prometheus HTTPS origin, contain
+no credentials/query/fragment, and TLS verification is enforced. Raw JSON
+timeseries are retained alongside `experimental-prometheus-rw`; p95/p99/min/max
+are exported with a bounded per-run tag. Credentials are not written into the
+coordinator report or the k6 summary.
+
+The three new validation tests pass. Receiver availability, authentication,
+scrape/query behavior and real metric delivery remain unverified until P5
+provides the protected experiment-only endpoint. No public receiver was enabled.
+The output flags follow [Grafana's remote-write documentation](https://grafana.com/docs/k6/latest/results-output/real-time/prometheus-remote-write/).
