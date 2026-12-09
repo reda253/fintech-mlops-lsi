@@ -1,0 +1,22 @@
+{
+  "resources": [
+    "../../team/bootstrap",
+    "../../network/bootstrap"
+  ],
+  "patches": [
+    {
+      "target": {
+        "kind": "Application",
+        "name": "fintech-team"
+      },
+      "patch": "[{\"op\": \"add\", \"path\": \"/spec/ignoreDifferences\", \"value\": [{\"group\": \"apps\", \"kind\": \"Deployment\", \"name\": \"api-gateway\", \"namespace\": \"fintech\", \"jsonPointers\": [\"/spec/replicas\"]}, {\"group\": \"apps\", \"kind\": \"Deployment\", \"name\": \"auth-service\", \"namespace\": \"fintech\", \"jsonPointers\": [\"/spec/replicas\"]}, {\"group\": \"apps\", \"kind\": \"Deployment\", \"name\": \"customer-service\", \"namespace\": \"fintech\", \"jsonPointers\": [\"/spec/replicas\"]}, {\"group\": \"apps\", \"kind\": \"Deployment\", \"name\": \"transaction-service\", \"namespace\": \"fintech\", \"jsonPointers\": [\"/spec/replicas\"]}, {\"group\": \"apps\", \"kind\": \"Deployment\", \"name\": \"risk-service\", \"namespace\": \"fintech\", \"jsonPointers\": [\"/spec/replicas\"]}, {\"group\": \"apps\", \"kind\": \"Deployment\", \"name\": \"notification-service\", \"namespace\": \"fintech\", \"jsonPointers\": [\"/spec/replicas\"]}]}, {\"op\": \"add\", \"path\": \"/spec/syncPolicy/syncOptions/-\", \"value\": \"RespectIgnoreDifferences=true\"}, {\"op\": \"replace\", \"path\": \"/spec/source/path\", \"value\": \"deploy/overlays/team-cd\"}, {\"op\": \"add\", \"path\": \"/spec/syncPolicy/retry\", \"value\": {\"limit\": 2, \"refresh\": true, \"backoff\": {\"duration\": \"5s\", \"factor\": 2, \"maxDuration\": \"20s\"}}}]"
+    },
+    {
+      "target": {
+        "kind": "AppProject",
+        "name": "fintech-team"
+      },
+      "patch": "[{\"op\": \"add\", \"path\": \"/spec/namespaceResourceWhitelist/-\", \"value\": {\"group\": \"autoscaling\", \"kind\": \"HorizontalPodAutoscaler\"}}, {\"op\": \"add\", \"path\": \"/spec/namespaceResourceWhitelist/-\", \"value\": {\"group\": \"policy\", \"kind\": \"PodDisruptionBudget\"}}, {\"op\": \"add\", \"path\": \"/spec/namespaceResourceWhitelist/-\", \"value\": {\"group\": \"batch\", \"kind\": \"Job\"}}]"
+    }
+  ]
+}

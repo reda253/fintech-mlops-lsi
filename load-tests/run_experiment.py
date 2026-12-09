@@ -1,0 +1,147 @@
+"""Coordinate an explicitly approved run; default is a side-effect-free plan."""
+import argparse
+from datetime import datetime, timezone
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+from uuid import uuid4
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def remote_write_environment(endpoint, prometheus, environment):
+    """Keep credentials in the child environment and require the reviewed HTTPS origin."""
+    target, source = urlsplit(endpoint), urlsplit(prometheus)
+    if (target.scheme != 'https' or source.scheme != 'https' or not target.hostname
+            or target.netloc != source.netloc or target.username or target.password
+            or source.username or source.password or target.query or target.fragment
+            or source.query or source.fragment or source.path not in ('', '/')
+            or target.path != '/api/v1/write'):
+        raise ValueError('Remote write must use the reviewed Prometheus HTTPS origin and /api/v1/write')
+    if not all(environment.get('K6_PROMETHEUS_RW_' + key) for key in ('USERNAME', 'PASSWORD')):
+        raise ValueError('Scoped remote-write basic authentication is required')
+    return dict(environment, K6_PROMETHEUS_RW_SERVER_URL=endpoint,
+                K6_PROMETHEUS_RW_TREND_STATS='p(95),p(99),min,max',
+                K6_PROMETHEUS_RW_INSECURE_SKIP_TLS_VERIFY='false',
+                K6_INSECURE_SKIP_TLS_VERIFY='false')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--name', choices=['main', 'capacity-min', 'capacity-max'] + ['C' + str(i) for i in range(1, 10)], required=True)
+    p.add_argument('--run', type=int, choices=[1, 2, 3], required=True)
+    p.add_argument('--context', required=True)
+    p.add_argument('--execute', action='store_true')
+    p.add_argument('--approved-context')
+    p.add_argument('--output', type=Path)
+    p.add_argument('--base-url')
+    p.add_argument('--payloads', type=Path)
+    p.add_argument('--prometheus')
+    p.add_argument('--remote-write-url')
+    p.add_argument('--grafana')
+    p.add_argument('--inject-after', type=int, default=180)
+    p.add_argument('--seconds', type=int, default=30)
+    p.add_argument('--generator-machine', choices=['second-machine', 'same-host-smoke'])
+    args = p.parse_args()
+    plan = {'name': args.name, 'run': args.run, 'context': args.context,
+            'execute': args.execute, 'injection_after_seconds': args.inject_after,
+            'generator_machine': args.generator_machine}
+    print(json.dumps(plan), flush=True)
+    if not args.execute:
+        return
+    if args.context != args.approved_context:
+        p.error('Approved context must match exactly')
+    if args.name == 'C9':
+        if args.context != 'kind-fintech-gitops-lab' or not args.output:
+            p.error('C9 is currently restricted to the isolated local Git/Argo mechanism')
+        subprocess.run([sys.executable, '-B', str(ROOT/'deploy/bootstrap/d24_lab.py'),
+                        '--execute', '--output', str(args.output)], check=True)
+        return
+    if args.context != 'kind-fintech' or args.generator_machine != 'second-machine':
+        p.error('Official measurements require the reviewed shared context and a second generator machine')
+    required = [args.output, args.base_url, args.payloads, args.prometheus, args.remote_write_url, args.grafana,
+                os.environ.get('GRAFANA_ANNOTATION_TOKEN'), os.environ.get('K6_USERNAME'), os.environ.get('K6_PASSWORD')]
+    if not all(required) or not shutil.which('k6'):
+        p.error('Output, fixture, trusted endpoint URLs, scoped tokens, k6 and SIMULATEUR credentials required')
+    if not args.base_url.startswith('https://') or not args.payloads.is_file():
+        p.error('Trusted HTTPS ingress and an existing reviewed payload file are required')
+    parsed = urlsplit(args.base_url)
+    if parsed.username or parsed.password:
+        p.error('Never put credentials in endpoint URLs')
+    ingress = json.loads(subprocess.check_output(['kubectl', '--context', args.context,
+                         '--request-timeout=15s', '-n', 'fintech', 'get', 'ingress', 'fintech', '-o', 'json'], text=True))
+    if parsed.hostname not in {rule.get('host') for rule in ingress['spec']['rules']}:
+        p.error('Ingress hostname does not belong to the approved context')
+    try:
+        cmin, cmax = float(os.environ['C_MIN']), float(os.environ['C_MAX'])
+        if not math.isfinite(cmin) or not math.isfinite(cmax) or cmin <= 0 or cmax < cmin:
+            raise ValueError()
+    except (KeyError, ValueError):
+        p.error('Measured finite C_MIN/C_MAX must be supplied before any run')
+    if not 0 <= args.inject_after <= 300 or not 1 <= args.seconds <= 120:
+        p.error('Injection timing is outside the bounded experiment window')
+    if args.name.startswith('capacity'):
+        # No automatic scaling/config edits. Fixed min/max replicas must be
+        # prepared through reviewed Git changes and verified before load.
+        p.error('Capacity execution needs an approved fixed-replica snapshot; use the reviewed calibration procedure')
+    if args.name.startswith('C'):
+        subprocess.run([sys.executable, '-B', str(ROOT/'load-tests/experiment.py'), '--name', args.name,
+                        '--context', args.context, '--preflight'], check=True)
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    journal = dict(plan, started=datetime.now(timezone.utc).isoformat(), phase='prepared')
+    def save(phase):
+        journal['phase'] = phase
+        (output/'coordinator.json').write_text(json.dumps(journal, indent=2))
+    def collect(label, annotation):
+        subprocess.run([sys.executable, '-B', str(ROOT/'load-tests/collect_evidence.py'),
+                        '--context', args.context, '--output', str(output/(label+'.json')),
+                        '--experiment', args.name, '--run', str(args.run), '--prometheus', args.prometheus,
+                        '--grafana', args.grafana, '--annotate', annotation, '--require-complete',
+                        '--sql-prefix', environment['RUN_ID']], check=True)
+    environment = dict(os.environ, BASE_URL=args.base_url, PAYLOADS=str(args.payloads.resolve()),
+                       RUN_ID=args.name + '-' + uuid4().hex[:12],
+                       PROFILE='main' if args.name == 'main' else 'normal')
+    try:
+        environment = remote_write_environment(args.remote_write_url, args.prometheus, environment)
+    except ValueError as error:
+        p.error(str(error))
+    collect('before', 'begin')
+    with (output/'k6.log').open('w', encoding='utf-8') as log:
+        load = subprocess.Popen(['k6', 'run', '--out', 'json=timeseries.json',
+                                 '--out', 'experimental-prometheus-rw', '--tag', 'p4_run=' + environment['RUN_ID'],
+                                 str(ROOT/'load-tests/scenarios/transactions.js')], cwd=output,
+                                env=environment, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            save('load-running')
+            if args.name.startswith('C'):
+                started = time.monotonic()
+                while time.monotonic() - started < args.inject_after:
+                    if load.poll() is not None:
+                        raise RuntimeError('Load generator stopped before fault injection')
+                    time.sleep(1)
+                save('injecting')
+                subprocess.run([sys.executable, '-B', str(ROOT/'load-tests/experiment.py'),
+                                '--name', args.name, '--context', args.context, '--execute',
+                                '--approved-context', args.approved_context, '--seconds', str(args.seconds),
+                                '--journal', str(output/'recovery.json')], check=True)
+            journal['k6_exit_code'] = load.wait(timeout=2400)
+            save('load-complete')
+        finally:
+            if load.poll() is None:
+                load.terminate()
+                load.wait(timeout=30)
+            collect('after', 'end')
+            save('evidence-collected')
+    print('Results retained. A nonzero k6 exit is a finding; no automatic rerun.', flush=True)
+    raise SystemExit(journal.get('k6_exit_code', 1))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,71 @@
+name: Revert failed promotion
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rollback.yml'
+      - 'deploy/bootstrap/git_rollback.py'
+      - 'deploy/bootstrap/test_git_rollback.py'
+      - 'deploy/bootstrap/deployment_failure.py'
+      - 'deploy/bootstrap/failure_watch.py'
+      - 'deploy/bootstrap/test_deployment_failure.py'
+      - 'deploy/bootstrap/test_failure_watch.py'
+  repository_dispatch:
+    types: [deployment-failed]
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    name: Rollback workflow sandbox
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    concurrency:
+      group: p4-rollback-sandbox-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exercise the real Git revert CLI against local bare remotes only
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_git_rollback.py -v
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_deployment_failure.py -v
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_failure_watch.py -v
+  rollback:
+    if: github.event_name == 'repository_dispatch'
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: team-gitops-promotion
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment: team-rollback
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.DEPLOY_BOT_TOKEN }}
+      - name: Revert only the still-current promotion
+        id: revert
+        env:
+          FAILED_COMMIT: ${{ github.event.client_payload.promotion_sha }}
+        run: |
+          git config user.name 'fintech-deploy-bot'
+          git config user.email 'deploy-bot@users.noreply.github.com'
+          python3 -B deploy/bootstrap/git_rollback.py --commit "$FAILED_COMMIT" --execute
+      - name: Record the deployment incident once
+        if: steps.revert.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_COMMIT: ${{ github.event.client_payload.promotion_sha }}
+        run: |
+          count=$(gh issue list --state all --search "in:title deployment-failed-$FAILED_COMMIT" --json number --jq 'length')
+          if [ "$count" = 0 ]; then
+            gh issue create --title "deployment-failed-$FAILED_COMMIT" --body "Guarded Git rollback executed. Validation and rollback logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

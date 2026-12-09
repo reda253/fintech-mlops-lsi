@@ -57,7 +57,7 @@ jobs:
 
       - name: Run load-tests contract checks (Node)
         run: |
-          node --test load-tests/tests/checks.test.mjs
+          node --test load-tests/tests/*.test.mjs
 
   ml-smoke:
     name: ML Smoke Pipeline
