@@ -1,0 +1,26 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "fintech-root",
+    "namespace": "argocd"
+  },
+  "spec": {
+    "project": "fintech-root",
+    "source": {
+      "repoURL": "https://github.com/reda253/fintech-mlops-lsi.git",
+      "targetRevision": "main",
+      "path": "deploy/gitops/root/children"
+    },
+    "destination": {
+      "server": "https://kubernetes.default.svc",
+      "namespace": "argocd"
+    },
+    "syncPolicy": {
+      "syncOptions": [
+        "Prune=false",
+        "FailOnSharedResource=true"
+      ]
+    }
+  }
+}
