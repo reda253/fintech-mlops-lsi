@@ -1,0 +1,39 @@
+name: Revert failed promotion
+on:
+  repository_dispatch:
+    types: [deployment-failed]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: team-gitops-promotion
+  cancel-in-progress: false
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: team-rollback
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.DEPLOY_BOT_TOKEN }}
+      - name: Revert only the still-current promotion
+        id: revert
+        env:
+          FAILED_COMMIT: ${{ github.event.client_payload.promotion_sha }}
+        run: |
+          git config user.name 'fintech-deploy-bot'
+          git config user.email 'deploy-bot@users.noreply.github.com'
+          python3 -B deploy/bootstrap/git_rollback.py --commit "$FAILED_COMMIT" --execute
+      - name: Record the deployment incident once
+        if: steps.revert.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED_COMMIT: ${{ github.event.client_payload.promotion_sha }}
+        run: |
+          count=$(gh issue list --state all --search "in:title deployment-failed-$FAILED_COMMIT" --json number --jq 'length')
+          if [ "$count" = 0 ]; then
+            gh issue create --title "deployment-failed-$FAILED_COMMIT" --body "Guarded Git rollback executed. Validation and rollback logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

@@ -1,0 +1,32 @@
+name: P4 validation image
+on:
+  pull_request:
+    paths:
+      - 'deploy/images/validation/**'
+      - 'deploy/bootstrap/postsync_e2e.py'
+      - 'deploy/bootstrap/deployment_failure.py'
+      - 'deploy/bootstrap/failure_watch.py'
+      - '.github/workflows/p4-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validation-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Build the non-root validation image
+        env:
+          VCS_REF: ${{ github.event.pull_request.head.sha }}
+        run: docker build --build-arg VCS_REF="$VCS_REF" -f deploy/images/validation/Dockerfile -t fintech-p4-validation:ci .
+      - name: Scan the final validation image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: fintech-p4-validation:ci
+          severity: HIGH,CRITICAL
+          scanners: vuln,secret
+          exit-code: '1'

@@ -17,6 +17,15 @@ jobs:
       - name: Test restricted deploy bot write guard
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_ci_bot_write_test.py
 
+      - name: Test P4 failure detection, dispatch and PostSync contracts
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_deployment_failure.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_failure_watch.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_e2e.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_git_rollback.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_ml_rollout_config.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_p4_manifest_wiring.py
+
       - name: Test Transaction smoke checks and CI isolation guard
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_transaction_smoke_test.py
 
