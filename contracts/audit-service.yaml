@@ -17,13 +17,18 @@ paths:
     get:
       tags: [audit]
       summary: Search the audit log, newest first (ADMIN)
+      description: |
+        Default sort `occurredAt,desc`. Sortable fields: `occurredAt`, `receivedAt` (anything else is 400).
+        The period is half-open on `occurredAt`: `from` inclusive, `to` exclusive.
       parameters:
         - $ref: './common.yaml#/components/parameters/Page'
         - $ref: './common.yaml#/components/parameters/Size'
         - $ref: './common.yaml#/components/parameters/Sort'
         - name: type
           in: query
-          description: Event type or prefix, e.g. `transaction.decided` matches all three
+          description: |
+            Exact event type, or a prefix on a dot boundary: `transaction.decided` matches the three
+            `transaction.decided.*` types, `transaction.dec` matches nothing. Matched literally (no wildcards).
           schema: { type: string }
         - name: actor
           in: query
@@ -38,9 +43,11 @@ paths:
           schema: { type: string, format: uuid }
         - name: from
           in: query
+          description: Inclusive lower bound on `occurredAt`
           schema: { type: string, format: date-time }
         - name: to
           in: query
+          description: Exclusive upper bound on `occurredAt`; must not be before `from`
           schema: { type: string, format: date-time }
       responses:
         '200':
@@ -48,6 +55,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuditEventPage' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
         '401': { $ref: './common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: './common.yaml#/components/responses/Forbidden' }
 components:

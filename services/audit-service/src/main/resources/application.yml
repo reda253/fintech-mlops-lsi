@@ -9,6 +9,12 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/fintech}
     username: ${DB_USER:audit_user}
     password: ${DB_PASSWORD:audit_pwd}
+    hikari:
+      schema: audit             # plain JDBC (the INSERT ... ON CONFLICT) resolves audit_events here
+  data:
+    web:
+      pageable:
+        max-page-size: 200
   jpa:
     open-in-view: false
     hibernate:
