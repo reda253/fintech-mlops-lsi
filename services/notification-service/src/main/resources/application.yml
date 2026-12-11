@@ -9,6 +9,8 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/fintech}
     username: ${DB_USER:notification_user}
     password: ${DB_PASSWORD:notification_pwd}
+    hikari:
+      schema: notification      # plain-JDBC processed_events (IdempotentConsumer, D49)
   jpa:
     open-in-view: false
     hibernate:
@@ -20,6 +22,10 @@ spring:
     schemas: notification
     default-schema: notification
     create-schemas: false       # schema + user created by deploy/sql/00_schemas_users.sql
+  data:
+    web:
+      pageable:
+        max-page-size: 200      # contracts/common.yaml Size: 1..200
 
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
@@ -32,6 +38,11 @@ spring:
       resourceserver:
         jwt:
           jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+
+notification:
+  sse:
+    timeout-ms: ${SSE_TIMEOUT_MS:1800000}     # 30 min, then the browser reconnects
+    heartbeat-ms: ${SSE_HEARTBEAT_MS:15000}   # ": ping" comment, keeps proxies from closing the stream
 
 server:
   port: 8085
