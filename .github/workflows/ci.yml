@@ -23,6 +23,7 @@ jobs:
           python3 -B -m unittest discover -s deploy/bootstrap -p test_failure_watch.py
           python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_e2e.py
           python3 -B -m unittest discover -s deploy/bootstrap -p test_git_rollback.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_rollback_policy.py
           python3 -B -m unittest discover -s deploy/bootstrap -p test_ml_rollout_config.py
           python3 -B -m unittest discover -s deploy/bootstrap -p test_p4_manifest_wiring.py
 

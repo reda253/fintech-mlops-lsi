@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -45,7 +47,10 @@ class RollbackRepositoryTests(unittest.TestCase):
     def test_concurrent_remote_update_is_never_overwritten(self):
         self.execute_fixture(race=True)
 
-    def execute_fixture(self, race=False):
+    def test_creates_one_draft_pr_and_reuses_it_without_touching_main(self):
+        self.execute_fixture(production=True)
+
+    def execute_fixture(self, race=False, production=False):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             remote, work = root / 'remote.git', root / 'work'
@@ -82,8 +87,30 @@ class RollbackRepositoryTests(unittest.TestCase):
                 subprocess.run(['git', '-C', str(other), 'push', 'origin', 'main'], check=True,
                                capture_output=True)
                 concurrent = subprocess.check_output(['git', '-C', str(other), 'rev-parse', 'HEAD'], text=True).strip()
+            if production:
+                previous = os.getcwd()
+                try:
+                    os.chdir(work)
+                    with patch.object(rollback, 'gh', side_effect=['[]', 'https://example.invalid/pr/7']) as client:
+                        self.assertEqual('https://example.invalid/pr/7', rollback.prepare(sha, 'owner/repo'))
+                        self.assertIn('--draft', client.call_args.args)
+                        self.assertIn('--body-file', client.call_args.args)
+                    git('switch', 'main')
+                    with patch.object(rollback, 'gh', return_value=json.dumps([
+                            {'state': 'OPEN', 'url': 'https://example.invalid/pr/7'}])) as client:
+                        self.assertEqual('https://example.invalid/pr/7', rollback.prepare(sha, 'owner/repo'))
+                        self.assertEqual(1, client.call_count)
+                    with patch.object(rollback, 'gh', return_value=json.dumps([
+                            {'state': 'CLOSED', 'url': 'https://example.invalid/pr/7'}])):
+                        with self.assertRaisesRegex(ValueError, 'loop'):
+                            rollback.prepare(sha, 'owner/repo')
+                    self.assertEqual(sha, subprocess.check_output(
+                        ['git', '--git-dir', str(remote), 'rev-parse', 'main'], text=True).strip())
+                finally:
+                    os.chdir(previous)
+                return
             result = subprocess.run([sys.executable, str(Path(rollback.__file__).resolve()),
-                                     '--commit', sha, '--execute'], cwd=work, capture_output=True, text=True)
+                                     '--commit', sha, '--execute', '--sandbox'], cwd=work, capture_output=True, text=True)
             if race:
                 self.assertNotEqual(0, result.returncode)
                 self.assertEqual(concurrent, subprocess.check_output(
@@ -92,10 +119,12 @@ class RollbackRepositoryTests(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual('resources: []\n', target.read_text())
             self.assertTrue(git('log', '-1', '--format=%s').startswith('revert: failed deployment'))
-            self.assertEqual(git('rev-parse', 'HEAD'),
+            self.assertEqual(sha,
                              subprocess.check_output(['git', '--git-dir', str(remote), 'rev-parse', 'main'], text=True).strip())
+            self.assertEqual(git('rev-parse', 'HEAD'), subprocess.check_output(
+                ['git', '--git-dir', str(remote), 'rev-parse', 'rollback/deployment-' + sha], text=True).strip())
             repeated = subprocess.run([sys.executable, str(Path(rollback.__file__).resolve()),
-                                       '--commit', sha, '--execute'], cwd=work, capture_output=True)
+                                       '--commit', sha, '--execute', '--sandbox'], cwd=work, capture_output=True)
             self.assertNotEqual(0, repeated.returncode)
 
     def test_rejects_unrelated_files(self):

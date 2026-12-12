@@ -82,3 +82,44 @@ Before shared migration: merge PR150 by authorization, include its probe in
 the approved server manifest, take a fresh coherent DB/artifact backup, verify
 both hashes and restore instructions, then approve the actual cutover. D20
 remains models:/fraud-detector/1; alias preservation does not change serving.
+
+## Omar's eight reported runs — 12 December update (supersedes initial sizing notes)
+
+Source: PR152 comment 7596507842 and the supplied measurements. Raw k6 JSON,
+logs and HPA timeline remain on Omar's machine in ~/capacity-evidence-20261210/;
+they are not independently inspected here. Same reported image/model, 500
+payloads from the development zone, offered 200 req/s for five minutes.
+Actual achieved throughput and full error/check metrics still require raw JSON.
+
+| Configuration | HTTP p95 ms | HTTP p99 ms | Model p95 ms | Drops | Known failed gates |
+|---|---:|---:|---:|---:|---|
+| 2 pinned | 67.9 | 222.7 | 16.0 | 21 | HTTP p95, HTTP p99, drops |
+| 2 HPA free | 112.2 | 450.6 | 15.1 | 10 | HTTP p95, HTTP p99, drops |
+| 3 run 1 | 16.1 | 31.2 | 7.1 | 0 | None among these reported metrics |
+| 3 run 2 | 100.2 | 360.2 | 21.7 | 85 | HTTP p95, HTTP p99, drops |
+| 4 | 17.4 | 39.9 | 7.4 | 0 | None among these reported metrics |
+| 5 run 1 | 3.8 | 6.3 | 1.7 | 0 | None among these reported metrics |
+| 5 run 2 | 31.9 | 87.1 | 10.4 | 0 | None among these reported metrics |
+| 2 -> 5 | 141.0 | 371.5 | 22.3 | 16 | HTTP p95, HTTP p99, drops |
+
+Known comparisons use current ml-predict.js gates: HTTP p95<50 ms, p99<150 ms,
+model p95<50 ms and zero dropped iterations. Passing the listed metrics is not
+a complete k6 PASS: raw check/error rates and exit codes remain unverified.
+All eight reported model p95 values satisfy the model-only latency threshold.
+The two 3-replica runs contradict any claim of consistent 200 rps capacity.
+These are internal inference measurements, not full transaction throughput.
+
+Reported scale timeline: first HPA reaction after 24 s, pod creation to Ready
+15–21 s, five Ready replicas at 60 s. No explicit warm-up, k6 CPU measurement,
+Prometheus throttling counters or metric freshness trace was collected. Keep
+current HPA CPU target and limits; do not infer a new replica minimum.
+
+Proposed controlled campaign, pending Omar/P5 capacity and deployment approval:
+validate the lightweight monitoring stack first; then 2/3/4/5 pinned replicas,
+three repetitions each. Freeze exact model version, immutable image, payloads,
+resources, alpha and offered load. Warm up explicitly for a fixed recorded
+period excluded from measurements. Record achieved rps, errors, drops, HTTP
+p95/p99, model p95, host and load-generator CPU, CPU throttled_periods/periods,
+HPA metric timestamp/window and pod Ready transitions. Prefer a separate k6
+machine (D28); report all repetitions plus median and min–max (D29). Do not
+run this campaign or alter shared resources from this PR.
