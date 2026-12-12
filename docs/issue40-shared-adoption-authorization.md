@@ -2,9 +2,10 @@
 
 12 December update: the current publication/adoption pack is
 `issue40-publication-adoption.md`. Publication of its original four-image
-payload was explicitly authorized by the user; no image has yet been pushed
-because Docker has no GHCR login and the existing GitHub credential lacks
-write:packages. Shared installation remains separately unauthorized. The
+payload was explicitly authorized by the user. Windows Docker login is now
+verified, but the first Argo push was refused with permission_denied:
+create_package for ASSIL-Dev1 in the reda253 namespace. The other three pushes
+were not attempted, and all four planned manifests read back as HTTP404. Shared installation remains separately unauthorized. The
 observations below retain the historical 9 December readiness context.
 
 Prepared on 9 December 2026, branch p4-gitops-ha-rollback at

@@ -228,3 +228,33 @@ team demonstration before an actual approved demonstration and acknowledgement.
 
 Read-only artifacts are private under output/issue40-publication-20261212/;
 the committed candidate contains no credentials, data dumps or secret values.
+
+## Later execution checkpoint: registry namespace denial
+
+The user completed Windows Docker login. The Docker account and PAT owner
+are ASSIL-Dev1; the existing PAT declares repo and write:packages. This
+supersedes the initial missing-login checkpoint above. No token value was
+printed, stored in Git or given additional scopes by this agent.
+
+Read-only registry checks returned HTTP404 for all four unique planned tags.
+After rechecking the original approved payload checksum and exact images,
+only the Argo push was attempted. It exited 1 with the actual registry error
+`permission_denied: create_package`. The process stopped before Redis, Dex
+and Sealed Secrets. A second authenticated read-back returned HTTP404 for
+all four planned manifests. No successfully published digest, visibility change
+or shared installation is claimed. The new local Argo tag is not proof of
+registry publication. Nothing was deleted as a recovery action.
+
+The remaining publication blocker is namespace creation permission in reda253,
+not another publication consent or a failed image security scan. Reda was
+asked in issue40 to coordinate an authorized owner/publisher and private handoff
+of the exact validated artifacts if needed. Do not publish dummy seed images,
+change namespace, rebuild different candidates or bypass package permissions.
+The original four-image approval payload remains unchanged. Installation still
+needs its separate authorization after successful digest pulls and fresh scans.
+
+Preparation commit 16f73802f2a7cb4cc3bad146908511f80a20d5cd passed its checks
+once Transaction's Maven Central HTTP429 was retried at that job only; no
+Transaction source or security threshold changed. Final current-HEAD CI is
+tracked on PR152, rather than attributing old-HEAD results to a new doc commit.
+The shared cluster, PVCs and five Healthy/Synced lab Applications are preserved.
