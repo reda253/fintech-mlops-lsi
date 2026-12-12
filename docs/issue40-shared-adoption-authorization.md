@@ -1,5 +1,12 @@
 # Issue40: shared GitOps adoption readiness and authorization
 
+12 December update: the current publication/adoption pack is
+`issue40-publication-adoption.md`. Publication of its original four-image
+payload was explicitly authorized by the user; no image has yet been pushed
+because Docker has no GHCR login and the existing GitHub credential lacks
+write:packages. Shared installation remains separately unauthorized. The
+observations below retain the historical 9 December readiness context.
+
 Prepared on 9 December 2026, branch p4-gitops-ha-rollback at
 6ad689be10b396f7dc41cfd27c8b63a397b8305a. This is an authorization/readiness
 record, not an instruction to install the currently failing image candidates.
