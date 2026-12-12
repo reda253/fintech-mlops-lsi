@@ -173,11 +173,16 @@ def main():
             raise TimeoutError('Real rollout failure was not detected')
         record('failure-detected-before-postsync' if args.fault == 'readiness' else 'postsync-failure-detected', revision=bad)
         git('fetch', 'origin')
-        command([sys.executable, str(ROOT / 'deploy/bootstrap/git_rollback.py'), '--commit', bad, '--execute'], cwd=out / 'work')
+        command([sys.executable, str(ROOT / 'deploy/bootstrap/git_rollback.py'), '--commit', bad, '--execute', '--sandbox'], cwd=out / 'work')
         restored = git('rev-parse', 'HEAD')
+        # Simulate the maintainer-approved merge only in this isolated bare remote.
+        # The production CLI never updates main; protected GitHub approval is not simulated as proven.
+        git('switch', 'main')
+        git('merge', '--ff-only', 'rollback/deployment-' + bad)
+        git('push', 'origin', 'main')
         command(['git', '--git-dir', str(out / 'remote.git'), 'update-server-info'])
         kube('-n', 'argocd', 'annotate', 'application', name, 'argocd.argoproj.io/refresh=hard', '--overwrite')
-        record('guarded-revert-pushed-to-local-remote', revision=restored)
+        record('sandbox-maintainer-approval-simulated-revert-merged', revision=restored)
         wait_healthy(restored)
         record('automatic-reconciliation-healthy-postsync-passed', revision=restored)
         report['result'] = 'passed'

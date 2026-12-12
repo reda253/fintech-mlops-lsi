@@ -49,3 +49,31 @@ class ManifestWiringTests(unittest.TestCase):
         actions = (ROOT / '.github/workflows/rollback.yml').read_text()
         self.assertIn('types: [deployment-failed]', actions)
         self.assertIn('git_rollback.py --commit "$FAILED_COMMIT" --execute', actions)
+
+    def test_promoted_release_is_consumed_by_cd_without_rolling_back_ha(self):
+        from git_rollback import TARGET
+        self.assertEqual('deploy/overlays/team-release/kustomization.yaml', TARGET)
+        cd = (ROOT / 'deploy/overlays/team-cd/kustomization.yaml').read_text()
+        ha = read('deploy/overlays/ha/kustomization.yaml')
+        self.assertIn('../ha', cd)
+        self.assertIn('../team-release', ha['resources'])
+        # Promotion/revert changes the leaf release, keeping HA/E2E policies intact.
+
+    def test_optional_monitoring_uses_p5_values_and_remains_manual(self):
+        app = read('deploy/gitops/monitoring/bootstrap/application.json')
+        chart, values = app['spec']['sources']
+        self.assertEqual('94.5.0', chart['targetRevision'])
+        self.assertEqual(['$values/monitoring/k8s/kube-prometheus-stack-values.yaml',
+                          '$values/deploy/monitoring/light-values.yaml'], chart['helm']['valueFiles'])
+        self.assertEqual('values', values['ref'])
+        self.assertNotIn('automated', app['spec']['syncPolicy'])
+        root = read('deploy/gitops/root/children/kustomization.yaml')
+        self.assertFalse(any('monitoring' in p for p in root['resources']))
+
+    def test_environment_preflight_precedes_protected_job(self):
+        workflow = (ROOT / '.github/workflows/rollback.yml').read_text()
+        activation = workflow.split('  activation:\n', 1)[1].split('  rollback:\n', 1)[0]
+        protected = workflow.split('  rollback:\n', 1)[1]
+        self.assertNotIn('    environment:', activation)
+        self.assertIn('    needs: activation\n', protected)
+        self.assertIn('    environment: team-rollback\n', protected)

@@ -1,5 +1,11 @@
 # P4 validation and T8/T9/T11 compliance — 8 December 2026
 
+> 12 December update: the historical direct-main local Git demonstrations below
+> predate the protected-PR adaptation. Current production code prepares a draft
+> rollback PR only. Sandbox tests now prove branch/revert preparation and simulate
+> maintainer approval separately; no live protected-environment recovery is claimed.
+> See `p4-omar-review-resolution.md`.
+
 Scope: existing branch `p4-gitops-ha-rollback`, base
 `aabefa6039c55b7e7326a5f082cacf318e3518e6`. Existing work was resumed and
 retained. Repository main remains `2dba4b7861a6263a5442a50d6021953f8318f7cb`.

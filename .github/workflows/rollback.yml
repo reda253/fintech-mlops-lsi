@@ -1,14 +1,6 @@
 name: Revert failed promotion
 on:
   pull_request:
-    paths:
-      - '.github/workflows/rollback.yml'
-      - 'deploy/bootstrap/git_rollback.py'
-      - 'deploy/bootstrap/test_git_rollback.py'
-      - 'deploy/bootstrap/deployment_failure.py'
-      - 'deploy/bootstrap/failure_watch.py'
-      - 'deploy/bootstrap/test_deployment_failure.py'
-      - 'deploy/bootstrap/test_failure_watch.py'
   repository_dispatch:
     types: [deployment-failed]
 permissions:
@@ -32,13 +24,55 @@ jobs:
       - name: Exercise the real Git revert CLI against local bare remotes only
         run: |
           python3 -B -m unittest discover -s deploy/bootstrap -p test_git_rollback.py -v
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_rollback_policy.py -v
           python3 -B -m unittest discover -s deploy/bootstrap -p test_deployment_failure.py -v
           python3 -B -m unittest discover -s deploy/bootstrap -p test_failure_watch.py -v
+  revision-guard:
+    name: Rollback PR revision guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        if: startsWith(github.head_ref, 'rollback/deployment-')
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Reject stale or unrelated rollback PRs
+        if: startsWith(github.head_ref, 'rollback/deployment-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -B deploy/bootstrap/rollback_policy.py revision --repository "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+  activation:
+    name: Verify protected rollback activation
+    if: github.event_name == 'repository_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Fail before scheduling an unconfigured protected job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_ACTOR: ${{ github.actor }}
+          ROLLBACK_ENABLED: ${{ vars.TEAM_ROLLBACK_ENABLED }}
+          ALLOWED_ACTORS: ${{ vars.TEAM_ROLLBACK_ALLOWED_ACTORS }}
+        run: python3 -B deploy/bootstrap/rollback_policy.py activation --repository "$GITHUB_REPOSITORY"
   rollback:
+    needs: activation
     if: github.event_name == 'repository_dispatch'
     permissions:
       contents: read
       issues: write
+      actions: read
+      deployments: read
     concurrency:
       group: team-gitops-promotion
       cancel-in-progress: false
@@ -50,15 +84,25 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.DEPLOY_BOT_TOKEN }}
-      - name: Revert only the still-current promotion
+          persist-credentials: false
+      - name: Reverify protection after environment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_ACTOR: ${{ github.actor }}
+          ROLLBACK_ENABLED: ${{ vars.TEAM_ROLLBACK_ENABLED }}
+          ALLOWED_ACTORS: ${{ vars.TEAM_ROLLBACK_ALLOWED_ACTORS }}
+        run: python3 -B deploy/bootstrap/rollback_policy.py activation --repository "$GITHUB_REPOSITORY"
+      - name: Prepare only the still-current promotion rollback PR
         id: revert
         env:
           FAILED_COMMIT: ${{ github.event.client_payload.promotion_sha }}
+          GH_TOKEN: ${{ secrets.DEPLOY_BOT_TOKEN }}
         run: |
+          test -n "$GH_TOKEN"
+          git config credential.helper '!gh auth git-credential'
           git config user.name 'fintech-deploy-bot'
           git config user.email 'deploy-bot@users.noreply.github.com'
-          python3 -B deploy/bootstrap/git_rollback.py --commit "$FAILED_COMMIT" --execute
+          python3 -B deploy/bootstrap/git_rollback.py --commit "$FAILED_COMMIT" --execute --repository "$GITHUB_REPOSITORY"
       - name: Record the deployment incident once
         if: steps.revert.outcome == 'success'
         env:
@@ -67,5 +111,5 @@ jobs:
         run: |
           count=$(gh issue list --state all --search "in:title deployment-failed-$FAILED_COMMIT" --json number --jq 'length')
           if [ "$count" = 0 ]; then
-            gh issue create --title "deployment-failed-$FAILED_COMMIT" --body "Guarded Git rollback executed. Validation and rollback logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh issue create --title "deployment-failed-$FAILED_COMMIT" --body "Protected draft rollback PR prepared; no main update or recovery performed. Maintainer approval and reviewed merge are required. Validation and rollback logs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi

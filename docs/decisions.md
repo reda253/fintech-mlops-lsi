@@ -27,7 +27,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D21 | Traefik ingress controller | Ingress NGINX (retired 03/2026), Envoy Gateway | Maintained, light, standard `Ingress` |
 | D22 | Sealed Secrets | Secrets created by script | Everything deployable from Git |
 | D23 | kind with 3 nodes | Single node | Replica spread and node-failure test |
-| D24 | Automatic rollback via Git after failed e2e | Argo Rollouts | Simple, consistent with D20 |
+| D24 | Automatically prepare a protected rollback PR after failed e2e; recovery requires reviewed merge | Direct main push, bypass actors, Argo Rollouts | Git remains authoritative; main protection and CODEOWNER approval remain enforced |
 | D25 | Security bonuses (cosign, ZAP) postponed | Plan them now | Only if time remains after S12 |
 | D26 | Alerts to Discord | Slack, Grafana only | Free, on phones during the demo |
 | D27 | Loki + Grafana Alloy | kubectl logs | Search by correlationId (~0.6 GB RAM) |
@@ -343,3 +343,20 @@ un rapport qui assume un gate de sécurité rouge à la soutenance.
 pas actif dans notre déploiement, ce qui borne le risque de la montée au seul
 schéma. Responsable : P1 (Omar) pour les pins et la validation ML, DevOps pour
 l'image et le redéploiement.
+
+## D24 implementation clarification � protected rollback PR (12 December 2026)
+
+Main requires a reviewed CODEOWNER pull request and has no bypass actors. P4
+therefore automatically prepares a deterministic draft revert PR; it never
+pushes to main or merges it. Recovery occurs only after required checks,
+environment approval and maintainer-reviewed merge, followed by authorized
+Argo reconciliation. This is **automatic preparation, not unattended recovery**;
+human approval latency is part of the recovery timeline. The old direct-push
+sandbox demonstrations do not establish production recovery under this policy.
+
+Omar explicitly agreed to the reviewed-PR and protected-environment orientation
+in [PR152 comment 7596507842](https://github.com/reda253/fintech-mlops-lsi/pull/152#issuecomment-7596507842).
+This implementation clarification remains subject to the team/CODEOWNER review
+of PR152; it does not authorize environment settings, production activation,
+shared deployment or an exception to D20/D52. Rollback stays disabled until an
+administrator approves and configures all fail-closed activation prerequisites.
