@@ -245,7 +245,87 @@ The final test set is read by exactly one program (`evaluate_final_candidate.py`
 - **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58) and CI runs the suites on it; the cluster upgrade is applied with `kubectl apply -k deploy/k8s/ml`, and its Alembic step (`dc11669786a5` → `f4a9b2c7d1e6`) has no downgrade, which is why it is rehearsed on a dump and a PVC copy first.
 
 ## 4. DevOps
-_TODO (P4)_
+
+### 4.1 Deployment paths and current evidence
+
+Docker Compose is the local development path; the shared environment is the
+three-node `kind-fintech` cluster (one control-plane, two workers). Application
+images use commit tags or reviewed GHCR digests, not `latest`. Base application
+manifests are in [`deploy/k8s/apps`](deploy/k8s/apps), data resources in
+[`deploy/k8s/data`](deploy/k8s/data), and ML resources in
+[`deploy/k8s/ml-service`](deploy/k8s/ml-service). PostgreSQL/RabbitMQ PVCs must
+survive upgrades; schema changes are not undone by reverting an image.
+
+The P4 implementation is under review in **[Draft PR #152](https://github.com/reda253/fintech-mlops-lsi/pull/152)**.
+Prepared manifests and successful laboratory tests do not establish shared
+deployment. On 13 December, the shared cluster had three Ready nodes, eight
+available application Deployments and the original Bound data PVCs. Its images
+were older than the candidate release; Argo CD/Sealed Secrets adoption was not
+performed. Both GitOps laboratories are stopped, with containers/data retained.
+These observations concern `kind-fintech`; they do not revalidate the separate
+ML-serving evidence in section 3.8.
+See the [dated P4 evidence and blockers](docs/p4-followup-20261213.md).
+
+| Scope | Implemented/prepared | Still unverified or blocked |
+|---|---|---|
+| [#40](https://github.com/reda253/fintech-mlops-lsi/issues/40): GitOps/CD | App-of-apps, Sealed Secrets lab validation, owner-gated controller publication workflow | Reda approval/configuration, published/scanned controller digests, current app release, shared secrets/backups and authorized adoption/demo |
+| [#41](https://github.com/reda253/fintech-mlops-lsi/issues/41): HA/network | Metrics Server observed; HPA CPU 70%, PDB, worker spread, probes/resources and network allowlists prepared | Actual shared adoption, capable-CNI allow/deny proof and two-worker behavior |
+| [#42](https://github.com/reda253/fintech-mlops-lsi/issues/42): rollback | Failed-rollout watcher, PostSync E2E, exact-revision/deduplication guards and protected revert-PR preparation | Administrator activation and real protected GitHub recovery; human merge latency remains part of recovery |
+| [#43](https://github.com/reda253/fintech-mlops-lsi/issues/43) / [#44](https://github.com/reda253/fintech-mlops-lsi/issues/44): experiments | k6 open-arrival profiles, calibration, bounded C1-C9 plans, evidence collection and triplicate report tool | Measured C_min/C_max, second generator, P5 endpoints, actual main/C1-C9 runs x3, hypothesis review and videos |
+| [#45](https://github.com/reda253/fintech-mlops-lsi/issues/45): handoff | This section links the implementation, runbooks and evidence | Team review/demonstration and final measured results; no issue is closed by documentation alone |
+
+### 4.2 GitOps, security and recovery boundaries
+
+[`team-cd`](deploy/overlays/team-cd) consumes `ha -> team-release`; ML-HA and
+monitoring remain separate manual candidates. `MODEL_URI` is an exact model
+version (D20), never `@champion`. The ML-HA overlay copies reviewed ConfigMap
+fields into pod-template annotations so their changes trigger a rolling update.
+The registry alias is not deployment approval or a serving reference.
+
+Argo PostSync tests and the failure watcher prepare a **protected rollback PR**
+for the exact failed promotion. They do not push `main`, merge automatically or
+use `kubectl rollout undo`. Required reviews, CI and protected-environment gates
+remain active. This is automatic PR preparation, not unattended recovery; see
+the [D24 validation boundaries](docs/p4-d24-validation-report.md).
+
+CI runs unit/integration builds, SonarCloud, Trivy and Gitleaks. The previously
+validated P4 HEAD `c5ea686` passed 22 checks with two dispatch-only skips; newer
+results must be checked on the actual [PR HEAD](https://github.com/reda253/fintech-mlops-lsi/pull/152/checks).
+The manual controller publisher uses an ephemeral `GITHUB_TOKEN`, Reda-only
+approval, pinned actions, blocking pre/post scans and digest verification. It is
+not activated or executed. Never share tokens or commit dumps, raw card data,
+plaintext Secrets, private keys or experiment credentials.
+
+### 4.3 Validation and operating runbooks
+
+From the repository root, these checks do not deploy workloads:
+
+```cmd
+git status --short
+docker compose config --quiet
+kubectl --context kind-fintech get nodes
+kubectl --context kind-fintech -n data get pods,pvc
+python -B -m unittest discover -s deploy/bootstrap -p "test_controller_*.py"
+node load-tests/run-tests.mjs
+make experiment NAME=C4 RUN=1
+```
+
+The last command **prints a plan only** and requires `make`; it does not inject
+a fault. Official load runs require an approved context, reviewed synthetic
+fixtures, scoped accounts, trusted HTTPS and a second computer (D28). D29
+requires three runs; report median/min/max and keep failures rather than rerun
+until green. Video hashes identify files, not proof of a successful experiment.
+No measured capacity or completed campaign is claimed here.
+
+- [Application deployment prerequisites](docs/kubernetes-apps.md) and [guarded full installer](docs/kubernetes-shared-deployment.md).
+- [Shared GitOps adoption](docs/team-gitops-adoption.md) and [controller publication/adoption gates](docs/issue40-publication-adoption.md).
+- [PostgreSQL backup/restore rehearsal](docs/postgres-backup-restore.md): restore into a separate database; preserve ownership, privileges, Flyway history and HMAC keys.
+- [P5 monitoring handoff](docs/p4-monitoring-handoff.md) and [load/chaos evidence format](load-tests/README.md).
+
+The workstation has 16 GiB physical RAM, while Docker was allocated about
+7.6 GiB. Scheduling requests are not a measured memory budget. Monitoring,
+controller and HA activation still need headroom, team approval and runtime
+validation. Never delete/recreate a cluster or PVC to resolve an adoption conflict.
 
 ## 5. Frontend and observability
 _TODO (P5)_
