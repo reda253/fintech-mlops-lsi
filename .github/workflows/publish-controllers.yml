@@ -1,0 +1,135 @@
+name: Publish owner-approved GitOps controllers
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: Reda-approved rebuild and publication only; no deployment
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: controller-publication
+  cancel-in-progress: false
+env:
+  CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+  PUBLICATION_ENABLED: ${{ vars.CONTROLLER_PUBLICATION_ENABLED }}
+jobs:
+  activation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require existing Reda-only protected environment before scheduling publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B deploy/bootstrap/controller_publication_policy.py
+  publish:
+    needs: activation
+    environment: controller-publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      deployments: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck policy and exact main after owner approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B deploy/bootstrap/controller_publication_policy.py
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Fetch locked sources and run existing embedded-tool tests
+        run: |
+          python3 -B deploy/images/gitops-controllers/prepare_sources.py --output "$RUNNER_TEMP/controller-build" --execute
+          builder=$(python3 -c "import json; print(json.load(open('deploy/images/gitops-controllers/sources.lock.json'))['builder']['image'])")
+          docker run --rm --memory 1800m --memory-swap 1800m --cpus 1 \
+            --mount "type=bind,source=$RUNNER_TEMP/controller-build,target=/work" \
+            -e GOTOOLCHAIN=local -e GOMEMLIMIT=512MiB -e GOMAXPROCS=1 -e GOWORK=off \
+            "$builder" sh /work/rebuild.sh sealed-secrets git-lfs kustomize dex gomplate
+      - name: Build exactly four reviewed controllers
+        run: |
+          mkdir -p reports receipts
+          for component in argocd redis dex sealed-secrets; do
+            image="ghcr.io/reda253/fintech-mlops-lsi/controllers/$component:ci-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker build --platform linux/amd64 \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -f "deploy/images/gitops-controllers/$component.Dockerfile" \
+              -t "$image" "$RUNNER_TEMP/controller-build/context"
+            docker image inspect "$image" --format '{{.Id}}' > "receipts/$component-local-id.txt"
+            docker save -o "$RUNNER_TEMP/$component.tar" "$image"
+          done
+          cp -R "$RUNNER_TEMP/controller-build/context/modules" receipts/modules
+          cp "$RUNNER_TEMP/controller-build/source-lock.json" receipts/upstream-source-lock.json
+          sha256sum "$RUNNER_TEMP/controller-build/context/bin/"* > receipts/binary-sha256.txt
+          sha256sum deploy/images/gitops-controllers/*.Dockerfile deploy/images/gitops-controllers/rebuild.sh > receipts/recipe-sha256.txt
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+        with:
+          version: v0.70.0
+          cache: true
+      - name: Block all publication unless every final image passes
+        run: |
+          for component in argocd redis dex sealed-secrets; do
+            trivy image --input "$RUNNER_TEMP/$component.tar" --scanners vuln,secret \
+              --severity HIGH,CRITICAL --exit-code 1 --format json --output "reports/$component-pre.json"
+          done
+      - name: Authenticate using the repository-scoped ephemeral token
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
+      - name: Recheck approval and refuse existing tags before any push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B deploy/bootstrap/controller_publication_policy.py
+          python3 -B deploy/bootstrap/controller_registry_preflight.py
+      - name: Publish, pull exact digests, verify identities and rescan
+        run: |
+          for component in argocd redis dex sealed-secrets; do
+            image="ghcr.io/reda253/fintech-mlops-lsi/controllers/$component:ci-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            docker push "$image" | tee "receipts/$component-push.txt"
+            digest=$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size:.*$/\1/p' "receipts/$component-push.txt")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            ref="${image%:*}@$digest"
+            docker pull "$ref"
+            test "$(docker image inspect "$ref" --format '{{.Id}}')" = "$(cat "receipts/$component-local-id.txt")"
+            printf '%s\n' "$ref" > "receipts/$component-ref.txt"
+            docker save -o "$RUNNER_TEMP/$component-pulled.tar" "$ref"
+            trivy image --input "$RUNNER_TEMP/$component-pulled.tar" --scanners vuln,secret \
+              --severity HIGH,CRITICAL --exit-code 1 --format json --output "reports/$component-post.json"
+          done
+          echo 'Four controller digests pulled and rescanned. No cluster deployment performed.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Export only allowlisted scan evidence
+        if: always()
+        run: |
+          mkdir -p receipts
+          for report in reports/*-pre.json reports/*-post.json; do
+            if test -f "$report"; then
+              python3 -B deploy/bootstrap/controller_scan_summary.py --input "$report" --output "receipts/$(basename "$report")"
+            fi
+          done
+      - name: Retain sanitized reports, not archives or raw secret matches
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: controller-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: receipts/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Remove ephemeral registry session
+        if: always()
+        run: docker logout ghcr.io
