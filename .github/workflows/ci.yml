@@ -30,6 +30,9 @@ jobs:
       - name: Test Transaction smoke checks and CI isolation guard
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_transaction_smoke_test.py
 
+      - name: Test bounded Maven download retries
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_docker_build_retry.py
+
       - name: Test Java image verification rules
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_verify_java_image.py
 
@@ -144,7 +147,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Build gateway image and run Maven tests
-        run: docker build -f services/api-gateway/Dockerfile -t "fintech-api-gateway:$IMAGE_TAG" services
+        run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/api-gateway/Dockerfile -t "fintech-api-gateway:$IMAGE_TAG" services
 
       - name: Scan gateway image for critical vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
@@ -172,7 +175,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Build transaction image and run Maven tests
-        run: docker build -f services/transaction-service/Dockerfile -t "fintech-transaction-service:$IMAGE_TAG" services
+        run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/transaction-service/Dockerfile -t "fintech-transaction-service:$IMAGE_TAG" services
 
       - name: Scan transaction image for critical vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
@@ -255,7 +258,7 @@ jobs:
       - name: Validate all application schemas and deployment policies without deploying them
         run: python3 -B deploy/bootstrap/check_kubernetes_manifests.py --context kind-fintech-ci --allow-placeholder
       - name: Build real Gateway for Kubernetes integration
-        run: docker build -f services/api-gateway/Dockerfile -t "fintech-api-gateway:$IMAGE_TAG" services
+        run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/api-gateway/Dockerfile -t "fintech-api-gateway:$IMAGE_TAG" services
       - name: Test actual Gateway and frontend on Kubernetes
         run: python3 -B deploy/bootstrap/kubernetes_kind_smoke.py --cluster fintech-ci --frontend-image "fintech-frontend:$IMAGE_TAG" --gateway-image "fintech-api-gateway:$IMAGE_TAG"
       - name: Remove CI-owned kind cluster
@@ -335,7 +338,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Build Java image and run Maven tests
-        run: docker build -f "services/$SERVICE_MODULE/Dockerfile" -t "fintech-$SERVICE_MODULE:$IMAGE_TAG" services
+        run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f "services/$SERVICE_MODULE/Dockerfile" -t "fintech-$SERVICE_MODULE:$IMAGE_TAG" services
 
       - name: Verify image metadata and unprivileged runtime
         run: python3 -B deploy/bootstrap/verify_java_image.py --image "fintech-$SERVICE_MODULE:$IMAGE_TAG" --port "$SERVICE_PORT"
@@ -405,7 +408,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Build customer image and run Maven tests
-        run: docker build -f services/customer-service/Dockerfile -t "fintech-customer-service:$IMAGE_TAG" services
+        run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/customer-service/Dockerfile -t "fintech-customer-service:$IMAGE_TAG" services
 
       - name: Scan customer image for critical vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
