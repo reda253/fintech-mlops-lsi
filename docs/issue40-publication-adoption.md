@@ -258,3 +258,19 @@ once Transaction's Maven Central HTTP429 was retried at that job only; no
 Transaction source or security threshold changed. Final current-HEAD CI is
 tracked on PR152, rather than attributing old-HEAD results to a new doc commit.
 The shared cluster, PVCs and five Healthy/Synced lab Applications are preserved.
+
+## CI download resilience, 13 December
+
+Maven Central returned HTTP429 before Maven could start tests in two separate
+remote runs: Transaction on preparation commit 16f7380, then Notification on
+1a7e6f4. The latter HEAD had 21 successful checks, two dispatch-only skips and
+one failed image build. Both failures identify the official Maven distribution
+ZIP download, not a test or security failure.
+
+The CI Java Docker build commands now use docker_build_retry.py: at most three
+attempts, with 10s and 30s waits, only when both the wget HTTP429 signature and
+the exact official Maven distribution URL appear. Other failures immediately
+preserve their exit code. Docker output stays visible; no security steps,
+thresholds, Maven pins, mirrors or application Dockerfiles are changed. Seven
+unit tests cover bounded retries, preserved failures and rejected commands.
+The final remote result must be read on PR152 at the resulting HEAD.
