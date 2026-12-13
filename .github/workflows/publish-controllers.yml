@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      deployments: read
+      actions: read # Required by the environment and branch-policy GET endpoints.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
-      deployments: read
+      actions: read
       packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
