@@ -340,7 +340,7 @@ pas actif dans notre déploiement, ce qui borne le risque de la montée au seul
 schéma. Responsable : P1 (Omar) pour les pins et la validation ML, DevOps pour
 l'image et le redéploiement.
 
-## D24 implementation clarification � protected rollback PR (12 December 2026)
+## D24 implementation clarification — protected rollback PR (12 December 2026)
 
 Main requires a reviewed CODEOWNER pull request and has no bypass actors. P4
 therefore automatically prepares a deterministic draft revert PR; it never

@@ -36,6 +36,11 @@ This resolution must occur in the authorized PR/main integration flow, not by
 silently importing unmerged service code into P4 now.
 
 Private raw merge previews and API snapshots: output/p4-sync-20261213/.
+An unapplied candidate and patch there retain D63-D66 exactly once and every
+existing P4 line. During this check, strict UTF-8 decoding also found one legacy
+0x97 byte in P4's D24 clarification heading. Only that character is corrected
+to a UTF-8 em dash; the decision's wording and all other bytes are preserved.
+No service source or unmerged decision rows are added to the feature branch.
 
 ## Cross-component compatibility review
 
