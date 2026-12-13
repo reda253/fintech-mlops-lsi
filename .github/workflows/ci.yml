@@ -48,8 +48,11 @@ jobs:
       - name: Test release ownership, source pins and guarded bootstrap
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_kubernetes_release.py
 
-      - name: Test controller publication evidence guards
-        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_controller_release.py
+      - name: Test controller publication approval, evidence and redaction guards
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p 'test_controller_*.py'
+
+      - name: Test offline campaign evidence review
+        run: python3 -B -m unittest discover -s load-tests/tests -p test_campaign_review.py
 
       - name: Test registry publication identity and complete digest inventory
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_registry_release.py
