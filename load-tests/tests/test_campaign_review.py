@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -23,12 +24,15 @@ class CampaignReviewTests(unittest.TestCase):
         directory.mkdir()
         documents = {
             'coordinator.json': {'name': 'main', 'run': run, 'execute': True, 'phase': 'evidence-collected',
-                                 'k6_exit_code': exit_code, 'context': 'fixture', 'generator_machine': 'second-machine'},
+                                 'k6_exit_code': exit_code, 'context': 'fixture', 'generator_machine': 'second-machine',
+                                 'workload_identity_unchanged':True,'run_id':name,'provenance':dict.fromkeys(
+                                     ('payload_sha256','scenario_sha256','workload_sha256'),'a'*64) | {'c_min':10,'c_max':20}},
             'before.json': {'experiment': 'main', 'run': run, 'context': 'fixture', 'unverified': [],
                             'sql_prefix': name, 'sql_counts': {'total': 0}, 'prometheus': {'cpu': {}}},
             'summary.json': {'metrics': {'transaction_duration_ms': {'values': {'p(95)': run*10}},
                                          'transaction_errors': {'values': {'rate': 0}}}}}
         documents['after.json'] = documents['before.json']
+        documents['coordinator.json']['summary_sha256'] = hashlib.sha256(json.dumps(documents['summary.json']).encode()).hexdigest()
         for file, data in documents.items():
             (directory / file).write_text(json.dumps(data))
         return {'name': 'main', 'run': run, 'directory': name}
@@ -76,3 +80,22 @@ class CampaignReviewTests(unittest.TestCase):
         data['metrics']['transaction_duration_ms']['values']['p(95)'] = -1
         path.write_text(json.dumps(data))
         self.assertEqual(module.review({'runs': [entry]}, self.root)['scenarios']['main']['runs'], [])
+
+    def test_three_different_workloads_are_not_comparable_replicates(self):
+        entries=[self.fixture(i) for i in (1,2,3)]
+        path=self.root/entries[1]['directory']/'coordinator.json'
+        data=json.loads(path.read_text()); data['provenance']['workload_sha256']='b'*64
+        path.write_text(json.dumps(data))
+        report=module.review({'runs':entries},self.root)['scenarios']['main']
+        self.assertTrue(any('different workload' in gap for gap in report['gaps']))
+
+    def test_copied_sql_run_identifiers_cannot_count_as_three_repetitions(self):
+        entries=[self.fixture(i) for i in (1,2,3)]
+        for entry in entries:
+            directory=self.root/entry['directory']
+            for name in ('coordinator.json','before.json','after.json'):
+                path=directory/name; data=json.loads(path.read_text())
+                data['run_id' if name=='coordinator.json' else 'sql_prefix']='same-copied-run'
+                path.write_text(json.dumps(data))
+        row=module.review({'runs':entries},self.root)['scenarios']['main']
+        self.assertTrue(any('identifiers are reused' in gap for gap in row['gaps']))

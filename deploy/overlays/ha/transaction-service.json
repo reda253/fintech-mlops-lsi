@@ -17,7 +17,10 @@
               "matchLabels": {
                 "app": "transaction-service"
               }
-            }
+            },
+            "nodeTaintsPolicy": "Honor",
+            "nodeAffinityPolicy": "Honor",
+            "minDomains": 1
           }
         ],
         "affinity": {

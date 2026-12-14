@@ -50,7 +50,13 @@ class RollbackRepositoryTests(unittest.TestCase):
     def test_creates_one_draft_pr_and_reuses_it_without_touching_main(self):
         self.execute_fixture(production=True)
 
-    def execute_fixture(self, race=False, production=False):
+    def test_crash_after_branch_push_resumes_without_rewriting_main_or_branch(self):
+        self.execute_fixture(production=True, crash=True)
+
+    def test_tampered_remote_rollback_branch_is_rejected(self):
+        self.execute_fixture(production=True, tamper=True)
+
+    def execute_fixture(self, race=False, production=False, crash=False, tamper=False):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             remote, work = root / 'remote.git', root / 'work'
@@ -91,10 +97,34 @@ class RollbackRepositoryTests(unittest.TestCase):
                 previous = os.getcwd()
                 try:
                     os.chdir(work)
+                    if crash:
+                        with patch.object(rollback,'gh',side_effect=['[]',RuntimeError('simulated API outage')]):
+                            with self.assertRaisesRegex(RuntimeError,'simulated API outage'):
+                                rollback.prepare(sha,'owner/repo')
+                        existing = git('ls-remote','origin','refs/heads/rollback/deployment-'+sha).split()[0]
+                        self.assertEqual(sha,git('--git-dir',str(remote),'rev-parse','main'))
+                        git('switch','main')
+                        with patch.object(rollback,'gh',side_effect=['[]','https://example.invalid/pr/7']):
+                            self.assertEqual('https://example.invalid/pr/7',rollback.prepare(sha,'owner/repo'))
+                        self.assertEqual(existing,git('ls-remote','origin','refs/heads/rollback/deployment-'+sha).split()[0])
+                        self.assertEqual(sha,git('--git-dir',str(remote),'rev-parse','main'))
+                        return
                     with patch.object(rollback, 'gh', side_effect=['[]', 'https://example.invalid/pr/7']) as client:
                         self.assertEqual('https://example.invalid/pr/7', rollback.prepare(sha, 'owner/repo'))
                         self.assertIn('--draft', client.call_args.args)
                         self.assertIn('--body-file', client.call_args.args)
+                    if tamper:
+                        (work/'unrelated.txt').write_text('A teammate change must never be reverted\n')
+                        git('add','unrelated.txt'); git('commit','-qm','unrelated update on rollback branch')
+                        git('push','origin','HEAD:refs/heads/rollback/deployment-'+sha)
+                        changed = git('rev-parse','HEAD')
+                        git('switch','main')
+                        with patch.object(rollback,'gh',return_value=json.dumps([{'state':'OPEN','url':'https://example.invalid/pr/7'}])):
+                            with self.assertRaisesRegex(ValueError,'not the exact'):
+                                rollback.prepare(sha,'owner/repo')
+                        self.assertEqual(changed,git('ls-remote','origin','refs/heads/rollback/deployment-'+sha).split()[0])
+                        self.assertEqual(sha,git('--git-dir',str(remote),'rev-parse','main'))
+                        return
                     git('switch', 'main')
                     with patch.object(rollback, 'gh', return_value=json.dumps([
                             {'state': 'OPEN', 'url': 'https://example.invalid/pr/7'}])) as client:

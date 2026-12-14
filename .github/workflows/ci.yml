@@ -27,6 +27,12 @@ jobs:
           python3 -B -m unittest discover -s deploy/bootstrap -p test_ml_rollout_config.py
           python3 -B -m unittest discover -s deploy/bootstrap -p test_p4_manifest_wiring.py
 
+      - name: Test HA rollout evidence and fail-closed network probes
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_ha_validation.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_ha_observe.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_network_lab.py
+
       - name: Test Transaction smoke checks and CI isolation guard
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_transaction_smoke_test.py
 

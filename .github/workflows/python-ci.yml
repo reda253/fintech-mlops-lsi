@@ -51,7 +51,10 @@ jobs:
         run: |
           pytest ml/tests -v
 
-      - name: Run load-tests payload generator tests
+      - name: Install pinned kubectl for loopback fault-protocol validation
+        uses: ./.github/actions/setup-kind
+
+      - name: Run load-tests payload, capacity and fault guard tests
         run: |
           pytest load-tests/tests -v
 

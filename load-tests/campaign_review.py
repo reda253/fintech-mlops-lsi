@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 from calibration import aggregate
@@ -28,7 +29,7 @@ def review(manifest, root):
         raise ValueError('Only main/C1-C9, runs 1-3 are accepted')
     results = {}
     for name in SCENARIOS:
-        rows, gaps = [], []
+        rows, gaps, provenances = [], [], []
         for run in (1, 2, 3):
             entry = next((e for e in entries if (e['name'], e['run']) == (name, run)), None)
             if entry is None:
@@ -44,6 +45,7 @@ def review(manifest, root):
                         or coordinator.get('execute') is not True
                         or coordinator.get('phase') != 'evidence-collected'
                         or type(coordinator.get('k6_exit_code')) is not int
+                        or coordinator.get('workload_identity_unchanged') is not True
                         or coordinator.get('generator_machine') != 'second-machine'):
                     raise ValueError('Incomplete execution or wrong generator/identity')
                 for evidence in (before, after):
@@ -55,19 +57,36 @@ def review(manifest, root):
                         raise ValueError('Missing or inconsistent metric/SQL evidence')
                 if before['sql_prefix'] != after['sql_prefix']:
                     raise ValueError('Before/after run prefixes differ')
+                if coordinator.get('run_id') != before['sql_prefix']:
+                    raise ValueError('SQL counters do not belong to this coordinator')
                 summary = json.loads(local(str((directory / 'summary.json').relative_to(root))).read_text())
+                actual_hash = hashlib.sha256(local(str((directory / 'summary.json').relative_to(root))).read_bytes()).hexdigest()
+                if coordinator.get('summary_sha256') != actual_hash:
+                    raise ValueError('Summary/coordinator identity mismatch')
+                provenance = coordinator['provenance']
+                if any(not re.fullmatch('[a-f0-9]{64}',provenance.get(k) or '')
+                       for k in ('payload_sha256','scenario_sha256','workload_sha256')):
+                    raise ValueError('Input, scenario and workload provenance required')
+                low, high = provenance.get('c_min'), provenance.get('c_max')
+                if any(type(v) not in (int,float) or not math.isfinite(v) for v in (low,high)) or not 0 < low <= high:
+                    raise ValueError('Comparable measured C_MIN/C_MAX required')
                 metrics = summary['metrics']
                 p95 = metrics['transaction_duration_ms']['values']['p(95)']
                 error_rate = metrics['transaction_errors']['values']['rate']
                 if (any(type(v) not in (float, int) or not math.isfinite(v) for v in (p95, error_rate))
                         or p95 < 0 or not 0 <= error_rate <= 1):
                     raise ValueError('Invalid measured latency/error rate')
-                rows.append({'run': run, 'k6_exit_code': coordinator['k6_exit_code'],
+                rows.append({'run': run, 'run_id':coordinator['run_id'], 'k6_exit_code': coordinator['k6_exit_code'],
                              'p95_ms': p95, 'error_rate': error_rate})
+                provenances.append(provenance)
             except (OSError, ValueError, KeyError, TypeError):
                 gaps.append(f'run {run}: incomplete or inconsistent evidence')
         statistics = {}
         if len(rows) == 3:
+            if len({r['run_id'] for r in rows}) != 3:
+                gaps.append('Replicate SQL/run identifiers are reused')
+            if not all(p == provenances[0] for p in provenances):
+                gaps.append('Replicates use different workload/model, fixture, scenario or calibrated rates')
             for metric in ('p95_ms', 'error_rate'):
                 try:
                     statistics[metric] = aggregate([r[metric] for r in rows])
