@@ -35,7 +35,10 @@
               "matchLabels": {
                 "app": "ml-service"
               }
-            }
+            },
+            "nodeTaintsPolicy": "Honor",
+            "nodeAffinityPolicy": "Honor",
+            "minDomains": 1
           }
         ],
         "affinity": {

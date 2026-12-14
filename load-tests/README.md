@@ -36,11 +36,39 @@ and retains nonzero k6 exit codes. Video hashes prove file identity only; a huma
 must review the video and evaluate each experiment's hypothesis. An inventory
 is not an experiment verdict or proof of exactly-once transaction behavior.
 
-Capacity is separate: reuse `calibration.py` with each approved capacity-step
-summary. All passing steps give a lower bound, not a saturation ceiling.
-No C_min/C_max is supplied by this change. The current coordinator deliberately
-refuses capacity execution without the reviewed fixed-replica procedure, and C9
-is a lab mechanism test rather than a completed shared experiment campaign.
+Capacity is separate. First review a Git change that fixes each workload and HPA
+at its minimum or maximum; this tool never scales workloads. After approval and
+deployment, capture the read-only admission snapshot:
+
+```sh
+python load-tests/capacity_guard.py --context kind-fintech --mode capacity-min --steps 10 --output capacity-min.json
+```
+
+Have the team approve that file's SHA256 and the memory budget, duration and
+second generator. Pass `--capacity-snapshot capacity-min.json` and
+`--capacity-snapshot-sha256 <approved-sha256>` to `run_experiment.py`, together
+with the existing HTTPS, authentication, monitoring and fixture arguments.
+Its default remains a plan; `--execute` still needs explicit authorization.
+The coordinator checks fixed replicas throughout the run and aborts on drift.
+Repeat for capacity-max only after reviewing its larger memory requirements.
+Analyze each actual result with:
+
+```sh
+python load-tests/calibration.py --mode C_min --summary RUN/summary.json --coordinator RUN/coordinator.json --output calibration-min.json
+```
+
+All passing steps give a lower bound, not a saturation ceiling. Nonzero k6
+exits remain in the report. No measured C_min/C_max is supplied by this change.
+Each run binds its summary, frozen private payloads, scenario, workload images,
+resources and exact MODEL_URI by hash. Three runs must use the same provenance
+and distinct SQL run IDs to qualify for comparison. HPA replica changes remain
+allowed during main/chaos runs, unlike the fixed capacity calibration.
+
+C5 plans a 90-second outage (allowed range 90–120 seconds), which needs explicit
+authorization. It records node taints and checks recovery; it does not claim
+that eviction happens exactly 30 seconds after power loss. C6/C7 use graceful
+Pod replacements, not forced crashes. C9 remains an isolated lab mechanism
+test, not a completed shared/protected-GitHub recovery experiment.
 
 Keep payloads, credentials, raw SQL snapshots and recordings outside Git. Never
 substitute fabricated observations, unit fixtures or same-host smoke tests for

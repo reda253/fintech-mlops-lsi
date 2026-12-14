@@ -6,8 +6,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 QUERIES = {
     'cpu': 'sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{container!="",image!=""}[1m]))',
@@ -18,7 +18,19 @@ QUERIES = {
     'model_latency_p95_seconds': 'histogram_quantile(0.95,sum by(le)(rate(ml_inference_duration_seconds_bucket[1m])))',
     'transaction_http_p95_seconds': 'histogram_quantile(0.95,sum by(le)(rate(http_server_requests_seconds_bucket{namespace="fintech",pod=~"transaction-service.*",uri="/api/v1/transactions"}[1m])))',
     'restarts': 'kube_pod_container_status_restarts_total',
+    'node_ready': 'kube_node_status_condition{condition="Ready"}',
 }
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def trusted_base(url):
+    parsed = urlsplit(url)
+    if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError('Trusted HTTPS monitoring origin required; credentials belong in scoped environment variables')
 
 
 def main():
@@ -33,21 +45,28 @@ def main():
     p.add_argument('--require-complete', action='store_true')
     p.add_argument('--sql-prefix')
     args = p.parse_args()
+    for url in (args.prometheus, args.grafana):
+        if url:
+            trusted_base(url)
+    client = build_opener(NoRedirect())
     report = {'utc': datetime.now(timezone.utc).isoformat(), 'context': args.context,
               'experiment': args.experiment, 'run': args.run, 'snapshots': {}, 'unverified': []}
     base = ['kubectl', '--context', args.context, '--request-timeout=15s']
-    for kind in ['events', 'pods', 'deployments', 'hpa']:
+    for kind in ['events', 'pods', 'deployments', 'hpa', 'nodes']:
         result = subprocess.run(base + ['get', kind, '-A', '-o', 'json'], capture_output=True, text=True, timeout=30)
         if result.returncode:
             report['unverified'].append(kind)
             continue
         objects = json.loads(result.stdout)['items']
         report['snapshots'][kind] = [{'metadata': {k: item['metadata'].get(k) for k in
-             ['name', 'namespace', 'uid', 'generation', 'creationTimestamp']},
+             ['name', 'namespace', 'uid', 'generation', 'creationTimestamp', 'deletionTimestamp']},
              'status': item.get('status'),
              **({'images': [c['image'] for c in item['spec']['containers']]} if kind == 'pods' else {}),
              **({'reason': item.get('reason'), 'eventTime': item.get('eventTime'),
-                 'lastTimestamp': item.get('lastTimestamp')} if kind == 'events' else {})}
+                 'lastTimestamp': item.get('lastTimestamp'),
+                 'object_uid': item.get('involvedObject',{}).get('uid')} if kind == 'events' else {}),
+             **({'taints':[{k:t[k] for k in ('key','effect','timeAdded') if k in t}
+                           for t in item.get('spec',{}).get('taints',[])]} if kind == 'nodes' else {})}
              for item in objects]
     if args.prometheus:
         report['prometheus'] = {}
@@ -56,7 +75,7 @@ def main():
             req = Request(args.prometheus.rstrip('/') + '/api/v1/query?' + urlencode({'query': query}),
                           headers={} if not token else {'Authorization': 'Bearer ' + token})
             try:
-                with urlopen(req, timeout=15) as response:
+                with client.open(req, timeout=15) as response:
                     value = json.load(response)
                 if value.get('status') != 'success' or not value.get('data', {}).get('result'):
                     report['unverified'].append(name)
@@ -86,7 +105,7 @@ def main():
         req = Request(args.grafana.rstrip('/') + '/api/annotations', data=json.dumps(body).encode(),
                       headers={'Content-Type': 'application/json', 'Authorization':
                                'Bearer ' + os.environ['GRAFANA_ANNOTATION_TOKEN']}, method='POST')
-        with urlopen(req, timeout=15) as response:
+        with client.open(req, timeout=15) as response:
             report['annotation_status'] = response.status
     with args.output.open('x', encoding='utf-8') as stream:
         json.dump(report, stream, indent=2)

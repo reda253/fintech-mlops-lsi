@@ -49,3 +49,12 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual({'median': 2, 'min': 1, 'max': 5}, module.aggregate([1, 5, 2]))
         with self.assertRaises(ValueError):
             module.aggregate([1])
+
+    def test_official_capacity_requires_matching_completed_coordinator(self):
+        data={'name':'capacity-min','execute':True,'context':'kind-fintech','run':1,'generator_machine':'second-machine',
+              'phase':'evidence-collected','capacity_configuration_unchanged':True,
+              'capacity_steps':3,'capacity_snapshot_sha256':'a'*64,'k6_exit_code':99}
+        module.coordinator_evidence(data,'C_min',3)
+        for changes in ({'capacity_configuration_unchanged':False}, {'generator_machine':'same-host-smoke'},
+                        {'phase':'load-running'}, {'capacity_steps':2}, {'name':'capacity-max'}):
+            with self.assertRaises(ValueError): module.coordinator_evidence(dict(data,**changes),'C_min',3)
