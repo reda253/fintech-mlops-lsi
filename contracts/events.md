@@ -43,7 +43,9 @@ Declared in code by every service that has AMQP (`services/common`, D49), so a q
 | `audit.all` | `#` | audit-service | `audit.all.dlq` |
 | `notification.alerts` | `transaction.decided.review`, `transaction.decided.blocked` | notification-service (shared by replicas) | `notification.alerts.dlq` |
 | `transaction.review-results` | `review.completed` | transaction-service | `transaction.review-results.dlq` |
-| *(server-named, exclusive, auto-delete)* | bound to `notifications.live` | one per notification-service replica | none (live push only, data already stored) |
+| `notification.live.<random>` *(anonymous, client-named, exclusive, auto-delete, D64)* | bound to `notifications.live` | one per notification-service replica | none (live push only, data already stored) |
+
+Messages on `notifications.live` are not domain events: no envelope, the body is the `Notification` JSON of `notification-service.yaml`, published after the commit without the outbox (D63).
 
 ## Events
 
