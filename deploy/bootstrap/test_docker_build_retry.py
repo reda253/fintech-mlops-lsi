@@ -33,7 +33,9 @@ class BuildRetryTests(unittest.TestCase):
         self.assertEqual([call.args for call in sleep.call_args_list], [(10,), (30,)])
 
     def test_other_failures_are_not_retried(self):
-        for output in ("Tests run: 4, Failures: 1", "CRITICAL vulnerability", "compile failed"):
+        for output in ("Tests run: 4, Failures: 1", "CRITICAL vulnerability", "compile failed",
+                       "https://auth.docker.io/token: 401 Unauthorized: incorrect username or password",
+                       "https://auth.docker.io/token: 429 Too Many Requests"):
             runner, sleep = Mock(return_value=(2, output)), Mock()
             self.assertEqual(build(COMMAND, runner, sleep), 2)
             runner.assert_called_once()
