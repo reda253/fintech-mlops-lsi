@@ -6,11 +6,19 @@ import sys
 import tempfile
 import unittest
 
-from ha_runtime_ci import eviction_delay, fixture, guard
+from ha_runtime_ci import eviction_delay, fixture, guard, pod_probe
 from ha_validation import policy
 
 
 class RuntimeSafetyTests(unittest.TestCase):
+    def test_ipv4_probe_checks_absolute_service_dns_and_the_actual_pod(self):
+        script = pod_probe('192.168.30.71')
+        self.assertIn('nslookup -type=A server.p4-ha-ci.svc.cluster.local.', script)
+        self.assertIn('http://192.168.30.71:8080/healthz', script)
+        self.assertIn('P4_NETWORK:DNS_ERROR', script)
+        with self.assertRaises(ValueError):
+            pod_probe('192.168.30.71; echo unsafe')
+
     def test_real_execution_refuses_the_windows_operator_environment(self):
         result = subprocess.run([sys.executable, '-B', str(Path(__file__).with_name('ha_runtime_ci.py')),
                                  '--execute', '--output', 'not-created'],
