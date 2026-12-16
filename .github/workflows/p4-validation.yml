@@ -18,6 +18,10 @@ on:
       - 'deploy/network/**'
 permissions:
   contents: read
+concurrency:
+  group: p4-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ha-runtime:
     name: Isolated two-worker HA runtime
@@ -28,6 +32,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Bind runner-private kubeconfig
         run: echo "KUBECONFIG=$RUNNER_TEMP/p4-ha-kubeconfig" >> "$GITHUB_ENV"
       - name: Check execution boundaries and eviction timestamp semantics
@@ -109,6 +119,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Build the non-root validation image
         env:
           VCS_REF: ${{ github.event.pull_request.head.sha }}
