@@ -77,7 +77,7 @@ def fixture(cidr):
     objects = [
         {'apiVersion': 'v1', 'kind': 'Namespace', 'metadata': {'name': NS}}, deployment,
         {'apiVersion': 'v1', 'kind': 'Service', 'metadata': {'name': 'server', 'namespace': NS},
-         'spec': {'type': 'NodePort', 'selector': {'app': NS},
+         'spec': {'type': 'NodePort', 'externalTrafficPolicy': 'Local', 'selector': {'app': NS},
                   'ports': [{'port': 8080, 'targetPort': 8080, 'nodePort': 30080}]}},
         {'apiVersion': 'policy/v1', 'kind': 'PodDisruptionBudget', 'metadata': {'name': NS, 'namespace': NS},
          'spec': {'minAvailable': 1, 'selector': {'matchLabels': {'app': NS}}}}]
@@ -188,7 +188,7 @@ def main():
         report['worker_spread'] = placement(get('deployment', NS, NS), nodes, server_pods()); save()
         for name, address in (('loopback', URL), ('nodeport', 'http://'+next(
                 n['status']['addresses'][0]['address'] for n in nodes
-                if n['metadata']['name'] == CLUSTER+'-control-plane')+':30080/healthz')):
+                if n['metadata']['name'] == CLUSTER+'-worker')+':30080/healthz')):
             result = subprocess.run(['curl', '--noproxy', '*', '-v', '--max-time', '3', address],
                                     capture_output=True, text=True, timeout=5)
             (out/('baseline-'+name+'.log')).write_text(result.stdout+'\n'+result.stderr)
@@ -214,6 +214,7 @@ def main():
             results.append({'pod_ip': target, 'passed': passed, 'observations': observations})
             require(passed, 'Paired policy enforcement failed on a server Pod')
         report['network_enforcement'] = results; save()
+        require(health(URL)['http_up'], 'Source-preserving observer endpoint unavailable after NetworkPolicy')
         roll('rolling-update')
         victim = CLUSTER+'-worker2'
         original = next(p for p in server_pods() if p['spec']['nodeName'] == victim)
