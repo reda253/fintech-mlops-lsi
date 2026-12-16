@@ -256,7 +256,7 @@ manifests are in [`deploy/k8s/apps`](deploy/k8s/apps), data resources in
 [`deploy/k8s/ml-service`](deploy/k8s/ml-service). PostgreSQL/RabbitMQ PVCs must
 survive upgrades; schema changes are not undone by reverting an image.
 
-The P4 implementation is under review in **[Draft PR #152](https://github.com/reda253/fintech-mlops-lsi/pull/152)**.
+The P4 implementation is under review in **[PR #152](https://github.com/reda253/fintech-mlops-lsi/pull/152)**.
 Prepared manifests and successful laboratory tests do not establish shared
 deployment. On 13 December, the shared cluster had three Ready nodes, eight
 available application Deployments and the original Bound data PVCs. Its images
@@ -264,12 +264,16 @@ were older than the candidate release; Argo CD/Sealed Secrets adoption was not
 performed. Both GitOps laboratories are stopped, with containers/data retained.
 These observations concern `kind-fintech`; they do not revalidate the separate
 ML-serving evidence in section 3.8.
-See the [dated P4 evidence and blockers](docs/p4-followup-20261213.md).
+See the [16 December delivery evidence and acceptance review](docs/p4-delivery-validation-20261216.md).
+On validated HEAD `2e88a6e`, 23 remote checks passed with two protected dispatch
+jobs skipped. The isolated two-worker rollout, paired NetworkPolicy probes
+and worker recovery passed; these are synthetic infrastructure mechanics,
+not shared business HA or completed capacity/chaos campaigns.
 
 | Scope | Implemented/prepared | Still unverified or blocked |
 |---|---|---|
 | [#40](https://github.com/reda253/fintech-mlops-lsi/issues/40): GitOps/CD | App-of-apps, Sealed Secrets lab validation, owner-gated controller publication workflow | Reda approval/configuration, published/scanned controller digests, current app release, shared secrets/backups and authorized adoption/demo |
-| [#41](https://github.com/reda253/fintech-mlops-lsi/issues/41): HA/network | Metrics Server observed; HPA CPU 70%, PDB, worker spread, probes/resources and network allowlists prepared | Actual shared adoption, capable-CNI allow/deny proof and two-worker behavior |
+| [#41](https://github.com/reda253/fintech-mlops-lsi/issues/41): HA/network | Metrics Server observed; synthetic CPU70 HPA/PDB and isolated two-worker spread, rollout, enforcing-CNI allow/deny and recovery validated | Actual adopted workload behavior, full production connectivity matrix, specification discrepancy review and team demonstration |
 | [#42](https://github.com/reda253/fintech-mlops-lsi/issues/42): rollback | Failed-rollout watcher, PostSync E2E, exact-revision/deduplication guards and protected revert-PR preparation | Administrator activation and real protected GitHub recovery; human merge latency remains part of recovery |
 | [#43](https://github.com/reda253/fintech-mlops-lsi/issues/43) / [#44](https://github.com/reda253/fintech-mlops-lsi/issues/44): experiments | k6 open-arrival profiles, calibration, bounded C1-C9 plans, evidence collection and triplicate report tool | Measured C_min/C_max, second generator, P5 endpoints, actual main/C1-C9 runs x3, hypothesis review and videos |
 | [#45](https://github.com/reda253/fintech-mlops-lsi/issues/45): handoff | This section links the implementation, runbooks and evidence | Team review/demonstration and final measured results; no issue is closed by documentation alone |
