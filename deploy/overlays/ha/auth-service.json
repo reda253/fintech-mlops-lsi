@@ -20,7 +20,10 @@
             },
             "nodeTaintsPolicy": "Honor",
             "nodeAffinityPolicy": "Honor",
-            "minDomains": 1
+            "minDomains": 1,
+            "matchLabelKeys": [
+              "pod-template-hash"
+            ]
           }
         ],
         "affinity": {

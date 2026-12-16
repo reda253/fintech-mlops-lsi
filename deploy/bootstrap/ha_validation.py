@@ -35,6 +35,7 @@ def policy(deployment):
     require(any(c.get('topologyKey') == 'kubernetes.io/hostname' and c.get('maxSkew') == 1
                 and c.get('whenUnsatisfiable') == 'DoNotSchedule' and c.get('minDomains', 1) == 1
                 and c.get('nodeTaintsPolicy') == c.get('nodeAffinityPolicy') == 'Honor'
+                and c.get('matchLabelKeys') == ['pod-template-hash']
                 and c['labelSelector'].get('matchLabels') == deployment['spec']['selector']['matchLabels']
                 for c in spread), 'Taint-aware worker spread missing')
     terms = pod['affinity']['nodeAffinity']['requiredDuringSchedulingIgnoredDuringExecution']['nodeSelectorTerms']

@@ -18,6 +18,7 @@ class HAValidationTests(unittest.TestCase):
                              'nodeSelectorTerms':[{'matchExpressions':[{'key':'node-role.kubernetes.io/control-plane','operator':'DoesNotExist'}]}]}}},
                          'topologySpreadConstraints':[{'topologyKey':'kubernetes.io/hostname','maxSkew':1,
                              'whenUnsatisfiable':'DoNotSchedule','nodeTaintsPolicy':'Honor','nodeAffinityPolicy':'Honor',
+                             'matchLabelKeys':['pod-template-hash'],
                              'labelSelector': {'matchLabels': {'app':'fixture'}}}],
                          'containers':[dict.fromkeys(('startupProbe','readinessProbe','livenessProbe'),{'fixture':True}) |
                                        {'resources': {'requests':{'cpu':'10m','memory':'16Mi'},'limits':{'cpu':'100m','memory':'32Mi'}}}]}}},
@@ -39,6 +40,7 @@ class HAValidationTests(unittest.TestCase):
                 self.assertEqual(spread['nodeTaintsPolicy'],'Honor')
                 self.assertEqual(spread['nodeAffinityPolicy'],'Honor')
                 self.assertEqual(spread['minDomains'],1)
+                self.assertEqual(spread['matchLabelKeys'],['pod-template-hash'])
                 self.assertEqual(spread['whenUnsatisfiable'],'DoNotSchedule')
 
     def test_default_ignore_or_wildcard_toleration_is_not_safe(self):

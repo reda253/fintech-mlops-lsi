@@ -186,6 +186,12 @@ def main():
         kube('-n', NS, 'rollout', 'status', 'deployment/'+NS, '--timeout=120s', timeout=150)
         kube('-n', NS, 'wait', '--for=condition=Ready', 'pod/client', 'pod/authorized', '--timeout=60s', timeout=80)
         report['worker_spread'] = placement(get('deployment', NS, NS), nodes, server_pods()); save()
+        for name, address in (('loopback', URL), ('nodeport', 'http://'+next(
+                n['status']['addresses'][0]['address'] for n in nodes
+                if n['metadata']['name'] == CLUSTER+'-control-plane')+':30080/healthz')):
+            result = subprocess.run(['curl', '--noproxy', '*', '-v', '--max-time', '3', address],
+                                    capture_output=True, text=True, timeout=5)
+            (out/('baseline-'+name+'.log')).write_text(result.stdout+'\n'+result.stderr)
         targets = [p['status']['podIP'] for p in server_pods()]
         def reader(target):
             ipaddress.ip_address(target)
