@@ -1,5 +1,10 @@
 # Resource diagnosis and candidate monitoring profile
 
+16 December correction: the component table below totals **1184 MiB requests**,
+not 1284; limits total 2412 MiB. Historical combined budgets later in this file
+used the incorrect subtotal. The corrected current totals and live observation
+are in the [delivery checkpoint](p4-delivery-validation-20261216.md).
+
 Read-only observation: Windows reports 16,849,256,448 physical bytes, 12 logical
 CPUs, 16,454,352 KiB OS-visible RAM. Docker reports 8,163,373,056 bytes (7.60 GiB).
 No %USERPROFILE%/.wslconfig exists. This is consistent with WSL2's documented
@@ -57,7 +62,7 @@ evidence outside the retention window. No existing PVC is resized by this plan.
 | Prometheus/Alertmanager reloaders | 2 | 24 | 48 |
 | Loki, existing P5 manifest | 1 | 256 | 512 |
 | Alloy, existing P5 DaemonSet | 3 | 64 | 100 |
-| **Steady-state subtotal** | | **1284 MiB** | **2412 MiB** |
+| **Steady-state subtotal** | | **1184 MiB** | **2412 MiB** |
 
 Admission jobs, init containers, runtime overhead, buffers/page cache and
 optional chart sidecars add transient usage. Requests/limits are configuration
