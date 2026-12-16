@@ -112,6 +112,14 @@ def eviction_delay(pod, taint):
             - metadata.get('deletionGracePeriodSeconds', 0))
 
 
+def pod_probe(target):
+    """IPv4 fixture: avoid BusyBox bare-name/AAAA lookup false negatives."""
+    ipaddress.IPv4Address(target)
+    return PROBE.replace('nslookup server',
+                         'nslookup -type=A server.'+NS+'.svc.cluster.local.').replace(
+                             'http://server:8080', 'http://'+target+':8080')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--execute', action='store_true')
@@ -184,8 +192,12 @@ def main():
             def read(*parts):
                 parts = list(parts)
                 if parts[-1] == PROBE:
-                    parts[-1] = PROBE.replace('http://server:8080', 'http://'+target+':8080')
-                return kube(*parts)
+                    parts[-1] = pod_probe(target)
+                value = kube(*parts)
+                report.setdefault('network_probe_markers', []).append({
+                    'target': target, 'client': parts[3], 'marker': value.strip()})
+                save()
+                return value
             return read
         require(all(probe(NS, client, reader(target)) == 'allowed' for target in targets
                     for client in ('client', 'authorized')), 'Network baseline failed')
