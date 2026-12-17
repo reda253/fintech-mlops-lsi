@@ -51,7 +51,11 @@ spec:
 
         - record: ml:review_rate:10m
           expr: |
-            sum(rate(ml_predictions_total{uncertainty_level="ELEVEE"}[10m]))
+            (
+              sum(rate(ml_predictions_total{prediction_set=~"01|vide"}[10m]))
+              or
+              0 * sum(rate(ml_predictions_total[10m]))
+            )
             /
             clamp_min(sum(rate(ml_predictions_total[10m])), 1e-6)
 
