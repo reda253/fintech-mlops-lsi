@@ -39,6 +39,7 @@ Thumbs.db
 *.p12
 *.jks
 secrets.local.*
+payloads.private.json
 
 # Data (Sparkov CSVs are large and downloaded locally)
 ml/data/

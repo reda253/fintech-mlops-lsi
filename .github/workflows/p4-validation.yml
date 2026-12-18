@@ -1,0 +1,154 @@
+name: P4 validation image
+on:
+  pull_request:
+    paths:
+      - 'deploy/images/validation/**'
+      - 'deploy/bootstrap/postsync_e2e.py'
+      - 'deploy/bootstrap/deployment_failure.py'
+      - 'deploy/bootstrap/failure_watch.py'
+      - 'deploy/bootstrap/ha_runtime_ci.py'
+      - 'deploy/bootstrap/test_ha_runtime_ci.py'
+      - 'deploy/images/ha-fixture/**'
+      - '.github/workflows/p4-validation.yml'
+      - '.github/workflows/rollback.yml'
+      - 'deploy/gitops/**'
+      - 'deploy/overlays/ha/**'
+      - 'deploy/overlays/ml-ha/**'
+      - 'deploy/overlays/team-cd/**'
+      - 'deploy/network/**'
+permissions:
+  contents: read
+concurrency:
+  group: p4-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ha-runtime:
+    name: Isolated two-worker HA runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+      - name: Bind runner-private kubeconfig
+        run: echo "KUBECONFIG=$RUNNER_TEMP/p4-ha-kubeconfig" >> "$GITHUB_ENV"
+      - name: Check execution boundaries and eviction timestamp semantics
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_ha_runtime_ci.py -v
+      - name: Build synthetic fixture only
+        run: docker build -f deploy/images/ha-fixture/Dockerfile -t fintech-ha-fixture:ci .
+      - name: Scan the actual fixture image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: fintech-ha-fixture:ci
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Install checksum-pinned kind and kubectl
+        uses: ./.github/actions/setup-kind
+      - name: Create fresh runner-only cluster with two workers
+        run: |
+          mkdir -p "$RUNNER_TEMP/p4-ha-evidence"
+          cat > "$RUNNER_TEMP/p4-ha-kind.yaml" <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          nodes:
+          - role: control-plane
+          - role: worker
+            extraPortMappings:
+            - containerPort: 30080
+              hostPort: 18081
+              listenAddress: 127.0.0.1
+          - role: worker
+          networking:
+            disableDefaultCNI: true
+            podSubnet: 192.168.0.0/16
+          EOF
+          kind create cluster --name fintech-ha-ci --config "$RUNNER_TEMP/p4-ha-kind.yaml" --kubeconfig "$KUBECONFIG" --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          docker image inspect fintech-ha-fixture:ci --format '{{.Id}}' > "$RUNNER_TEMP/p4-ha-evidence/fixture-image-id.txt"
+          docker save fintech-ha-fixture:ci -o "$RUNNER_TEMP/p4-ha-fixture.tar"
+          sha256sum "$RUNNER_TEMP/p4-ha-fixture.tar" > "$RUNNER_TEMP/p4-ha-evidence/fixture-archive.sha256"
+          kind load image-archive "$RUNNER_TEMP/p4-ha-fixture.tar" --name fintech-ha-ci
+      - name: Install pinned enforcement CNI into this cluster only
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/p4-ha-calico.yaml" https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/calico.yaml
+          echo "3368e62807b949438842e31f46c9b6df741731b4c755d0a622dd062b2cb20495  $RUNNER_TEMP/p4-ha-calico.yaml" | sha256sum --check
+          kubectl --context kind-fintech-ha-ci create -f "$RUNNER_TEMP/p4-ha-calico.yaml"
+          kubectl --context kind-fintech-ha-ci -n kube-system rollout status daemonset/calico-node --timeout=240s
+          kubectl --context kind-fintech-ha-ci -n kube-system rollout status deployment/calico-kube-controllers --timeout=120s
+          kubectl --context kind-fintech-ha-ci wait --for=condition=Ready nodes --all --timeout=120s
+          kubectl --context kind-fintech-ha-ci -n kube-system rollout status deployment/coredns --timeout=120s
+      - name: Render actual test configuration before applying
+        run: python3 -B deploy/bootstrap/ha_runtime_ci.py --render --output "$RUNNER_TEMP/p4-ha-evidence"
+      - name: Scan actual fixture configuration
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: ${{ runner.temp }}/p4-ha-evidence/fixture
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Execute spread, paired policy, rollout and paused-worker recovery
+        run: python3 -B deploy/bootstrap/ha_runtime_ci.py --execute --output "$RUNNER_TEMP/p4-ha-evidence"
+      - name: Retain synthetic diagnostics even on failure
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/p4-ha-evidence"
+          kubectl --context kind-fintech-ha-ci --request-timeout=10s get nodes,pods -A -o wide > "$RUNNER_TEMP/p4-ha-evidence/final-inventory.txt" 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p4-ha-runtime-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/p4-ha-evidence/
+          retention-days: 14
+      - name: Stop only the cluster created on this disposable runner
+        if: always()
+        run: kind delete cluster --name fintech-ha-ci
+  validation-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+      - name: Build the non-root validation image
+        env:
+          VCS_REF: ${{ github.event.pull_request.head.sha }}
+        run: docker build --build-arg VCS_REF="$VCS_REF" -f deploy/images/validation/Dockerfile -t fintech-p4-validation:ci .
+      - name: Scan the final validation image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: fintech-p4-validation:ci
+          severity: HIGH,CRITICAL
+          scanners: vuln,secret
+          exit-code: '1'
+      - name: Render final P4 resources for configuration scanning
+        run: |
+          mkdir -p "$RUNNER_TEMP/p4-manifests"
+          kubectl kustomize deploy/overlays/team-cd > "$RUNNER_TEMP/p4-manifests/team.yaml"
+          kubectl kustomize deploy/overlays/ml-ha > "$RUNNER_TEMP/p4-manifests/ml.yaml"
+          kubectl kustomize deploy/network > "$RUNNER_TEMP/p4-manifests/network.yaml"
+          kubectl kustomize deploy/gitops/root/children > "$RUNNER_TEMP/p4-manifests/root.yaml"
+          kubectl kustomize deploy/gitops/validation/control > "$RUNNER_TEMP/p4-manifests/control.yaml"
+      - name: Scan the rendered P4 configuration
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: ${{ runner.temp }}/p4-manifests
+          severity: HIGH,CRITICAL
+          exit-code: '1'

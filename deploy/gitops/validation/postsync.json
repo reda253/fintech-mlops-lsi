@@ -1,0 +1,128 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "Job",
+  "metadata": {
+    "name": "p4-postsync-e2e",
+    "namespace": "fintech",
+    "annotations": {
+      "argocd.argoproj.io/hook": "PostSync",
+      "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation"
+    }
+  },
+  "spec": {
+    "backoffLimit": 0,
+    "activeDeadlineSeconds": 180,
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "p4-e2e"
+        }
+      },
+      "spec": {
+        "restartPolicy": "Never",
+        "automountServiceAccountToken": false,
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 10001,
+          "runAsGroup": 10001,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "name": "e2e",
+            "image": "fintech-p4-validation:REPLACE_WITH_COMMIT_SHA",
+            "resources": {
+              "requests": {
+                "cpu": "50m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "200m",
+                "memory": "96Mi"
+              }
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "readOnlyRootFilesystem": true,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "env": [
+              {
+                "name": "E2E_BASE_URL",
+                "valueFrom": {
+                  "configMapKeyRef": {
+                    "name": "p4-e2e-target",
+                    "key": "base-url"
+                  }
+                }
+              },
+              {
+                "name": "E2E_FIXTURE",
+                "value": "/fixture/transactions.json"
+              },
+              {
+                "name": "E2E_CREDENTIALS",
+                "value": "/credentials/accounts.json"
+              },
+              {
+                "name": "E2E_MODEL_VERSION",
+                "value": "1"
+              },
+              {
+                "name": "E2E_HEALTH_URLS",
+                "value": "[\"http://api-gateway.fintech.svc.cluster.local:8080/actuator/health/readiness\", \"http://auth-service.fintech.svc.cluster.local:8081/actuator/health/readiness\", \"http://customer-service.fintech.svc.cluster.local:8082/actuator/health/readiness\", \"http://transaction-service.fintech.svc.cluster.local:8083/actuator/health/readiness\", \"http://risk-service.fintech.svc.cluster.local:8084/actuator/health/readiness\", \"http://notification-service.fintech.svc.cluster.local:8085/actuator/health/readiness\", \"http://audit-service.fintech.svc.cluster.local:8086/actuator/health/readiness\", \"http://ml-service.ml.svc.cluster.local:8000/health/ready\"]"
+              },
+              {
+                "name": "SSL_CERT_FILE",
+                "value": "/trust/ca.crt"
+              }
+            ],
+            "volumeMounts": [
+              {
+                "name": "fixture",
+                "mountPath": "/fixture",
+                "readOnly": true
+              },
+              {
+                "name": "credentials",
+                "mountPath": "/credentials",
+                "readOnly": true
+              },
+              {
+                "name": "trust",
+                "mountPath": "/trust",
+                "readOnly": true
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "fixture",
+            "configMap": {
+              "name": "p4-e2e-fixture"
+            }
+          },
+          {
+            "name": "credentials",
+            "secret": {
+              "secretName": "p4-e2e-accounts"
+            }
+          },
+          {
+            "name": "trust",
+            "configMap": {
+              "name": "p4-e2e-trust"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
