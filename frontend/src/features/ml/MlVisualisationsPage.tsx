@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
+import { config } from '@/lib/config';
 import {
   fetchMlProjection,
   generateDeterministicProjectionPoints,
@@ -46,6 +47,18 @@ function getPointColor(point: MlProjectionPoint, view: MlProjectionView): string
     return '#9ca3af';
   }
   return '#9ca3af';
+}
+
+function legendForView(view: MlProjectionView): Array<{label:string;color:string}> {
+  const fraud = {label:'Fraude (is_fraud = 1)', color:'#ef4444'};
+  if (view === 'uncertainty') return [{label:'Incertitude FAIBLE',color:'#9ca3af'},{label:'Incertitude ÉLEVÉE',color:'#f59e0b'},fraud];
+  if (view === 'cluster') return [{label:'Groupe 1',color:'#9ca3af'},{label:'Groupe 2',color:'#f59e0b'},{label:'Groupe 3',color:'#34d399'},fraud];
+  if (view === 'outlier') return [{label:'Normal',color:'#9ca3af'},{label:'Anomalie',color:'#f59e0b'},fraud];
+  if (view === 'error') return [{label:'Autres points',color:'#9ca3af'},{label:'Erreur FP / FN (hors fraude)',color:'#f59e0b'},fraud];
+  return [{label:'Non-fraude (is_fraud = 0)',color:'#9ca3af'},fraud];
+}
+function Legend({view}:{view:MlProjectionView}) {
+ return <>{legendForView(view).map(item=><span className={styles.legendItem} key={item.label}><i style={{display:'inline-block',width:8,height:8,borderRadius:'50%',background:item.color,marginRight:5}}/>{item.label}</span>)}</>;
 }
 
 function formatCoordFr(val: number): string {
@@ -145,6 +158,8 @@ export function MlVisualisationsPage() {
         </div>
       </header>
 
+      {config.useMocks && <div className={styles.warningBanner} role="note"><strong>Données de démonstration.</strong> Les projections sont simulées et ne représentent pas des analyses réelles.</div>}
+
       {/* Method & View controls */}
       <div className={styles.controlsRow}>
         <div className={styles.segmentedGroup} role="group" aria-label="Méthode de projection">
@@ -194,17 +209,7 @@ export function MlVisualisationsPage() {
             <h2 className={styles.cardTitle}>
               Projection {getMethodLabel(method)} · vue « {view} »
             </h2>
-            <div className={styles.inlineLegend}>
-              <span className={styles.legendItem}>
-                <i className={styles.dotLow} /> Incertitude FAIBLE
-              </span>
-              <span className={styles.legendItem}>
-                <i className={styles.dotHigh} /> Incertitude ÉLEVÉE
-              </span>
-              <span className={styles.legendItem}>
-                <i className={styles.dotFraud} /> Fraude (is_fraud = 1)
-              </span>
-            </div>
+            <div className={styles.inlineLegend}><Legend view={view}/></div>
           </div>
 
           <div className={styles.scatterContainer}>
@@ -300,34 +305,22 @@ export function MlVisualisationsPage() {
               <button
                 type="button"
                 className={`${styles.filterPill} ${fraudFilter === 0 ? styles.filterPillActive : ''}`}
-                onClick={() => toggleFraudFilter(0)}
+                aria-pressed={fraudFilter === 0}
+              onClick={() => toggleFraudFilter(0)}
               >
                 is_fraud = 0
               </button>
               <button
                 type="button"
                 className={`${styles.filterPill} ${fraudFilter === 1 ? styles.filterPillActive : ''}`}
-                onClick={() => toggleFraudFilter(1)}
+                aria-pressed={fraudFilter === 1}
+              onClick={() => toggleFraudFilter(1)}
               >
                 is_fraud = 1
               </button>
             </div>
 
-            <div className={styles.sideLegendList}>
-              <div className={styles.sideLegendRow}>
-                <span className={styles.legendItem}>
-                  <i className={styles.dotLow} /> Incertitude FAIBLE
-                </span>
-                <span className={styles.legendItem}>
-                  <i className={styles.dotHigh} /> Incertitude ÉLEVÉE
-                </span>
-              </div>
-              <div className={styles.sideLegendRow}>
-                <span className={styles.legendItem}>
-                  <i className={styles.dotFraud} /> Fraude (is_fraud = 1)
-                </span>
-              </div>
-            </div>
+            <div className={styles.sideLegendList}><Legend view={view}/><p className={styles.stateHintText}>Les points rouges indiquent les fraudes, quelle que soit la vue sélectionnée.</p></div>
           </article>
 
           <article className={styles.card}>
