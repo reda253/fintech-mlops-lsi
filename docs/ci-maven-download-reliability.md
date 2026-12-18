@@ -25,10 +25,15 @@ The four-job Auth/Risk/Notification/Audit matrix now admits at most two jobs
 at once (`fail-fast: false` retained). All four still build/test/scan. This
 reduces one source of simultaneous wrapper downloads; Gateway, Customer,
 Transaction and Sonar remain independent, so this is not a global Maven
-request limit or proof that429cannot recur. No generic retry loop, mirror,
+request limit or proof that429cannot recur. No generic retry loop or mirror,
 service implementation, dependency, test assertion or scan threshold changes.
 
 Validate the normal CI and Java/Sonar checks on the PR HEAD. Cache restore/save
 logs on a later warm run are runtime evidence; a YAML setting is not a claimed
-cache hit. The bounded Maven-download-only retry prepared in P4 remains a
-separate contribution and is not duplicated here.
+cache hit. The first PR run reproduced Central HTTP429 on Transaction before Maven started.
+This PR therefore reuses the existing P4 `docker_build_retry.py` unchanged for
+Java image builds: at most three attempts, delays10s/30s, only when both the
+Central Maven distribution URL and HTTP429 signatures occur. Auth errors,
+compiler/test failures and security findings are not retried; a persistent429
+remains a failure. Seven unit tests cover these boundaries. This extracts
+the existing P4 contribution without changing the wrapper or service code.
