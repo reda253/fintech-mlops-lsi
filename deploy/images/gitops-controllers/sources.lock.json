@@ -1,0 +1,44 @@
+{
+  "git-lfs": {
+    "repository": "git-lfs/git-lfs",
+    "tag": "v3.8.1",
+    "commit": "a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65",
+    "archive_sha256": "877b54ae20ca32ce37cb33c826e7710143cc71895f7c67a60a69b570a335ad2c",
+    "source_url": "https://codeload.github.com/git-lfs/git-lfs/tar.gz/a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65"
+  },
+  "kustomize": {
+    "repository": "kubernetes-sigs/kustomize",
+    "tag": "kustomize/v5.8.3",
+    "commit": "6e4452f7b136fb9a261afe60830867a875183a71",
+    "archive_sha256": "fc50a1bd236e352a4a2d0b7ebc7f52d63c50db62e18d5b303e8c587016172793",
+    "source_url": "https://codeload.github.com/kubernetes-sigs/kustomize/tar.gz/6e4452f7b136fb9a261afe60830867a875183a71"
+  },
+  "sealed-secrets": {
+    "repository": "bitnami-labs/sealed-secrets",
+    "tag": "v0.41.2",
+    "commit": "51799eb6dd970239e356c1ccffd354fe74408700",
+    "archive_sha256": "b8af6878a39ea8fd7460de9090778eefa50266498446fb3934e864355bf58f7b",
+    "source_url": "https://codeload.github.com/bitnami-labs/sealed-secrets/tar.gz/51799eb6dd970239e356c1ccffd354fe74408700"
+  },
+  "dex": {
+    "repository": "dexidp/dex",
+    "tag": "v2.46.1",
+    "commit": "75eb19238e10fc4750e7efb05a4031b254b04029",
+    "archive_sha256": "b5b0d6d2ffb0c4596dda7144593e6009cf2c37f0e3b8551805d09d84bbc3fb95",
+    "source_url": "https://codeload.github.com/dexidp/dex/tar.gz/75eb19238e10fc4750e7efb05a4031b254b04029"
+  },
+  "gomplate": {
+    "repository": "hairyhenderson/gomplate",
+    "tag": "v5.2.0",
+    "commit": "117c916d306b2239081656622f00b802c82c16a0",
+    "archive_sha256": "47cf3c43ef29320c4817e9bbb06581b14f1476b7a7a3ba1c31e547bb62afbd83",
+    "source_url": "https://codeload.github.com/hairyhenderson/gomplate/tar.gz/117c916d306b2239081656622f00b802c82c16a0"
+  },
+  "builder": {
+    "image": "golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868",
+    "platform": "linux/amd64",
+    "memory_mib": 1800,
+    "gomemlimit": "512MiB",
+    "cpus": 1
+  }
+}
