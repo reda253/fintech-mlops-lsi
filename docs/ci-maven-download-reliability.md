@@ -37,3 +37,14 @@ Central Maven distribution URL and HTTP429 signatures occur. Auth errors,
 compiler/test failures and security findings are not retried; a persistent429
 remains a failure. Seven unit tests cover these boundaries. This extracts
 the existing P4 contribution without changing the wrapper or service code.
+
+## Persistent Central distribution throttling
+
+The second run still failed Gateway after all three bounded attempts (HTTP429),
+while Transaction passed. The distribution now comes from the official Apache
+archive over HTTPS, keeping Maven3.9.16 unchanged. The ZIP was checked against
+Apache SHA512 and its computed SHA256 is required by the existing wrapper
+(`distributionSha256Sum`). No Maven artifact repository is changed; dependencies
+still resolve normally, and Docker/test/security failures remain blocking.
+This removes the repeatedly throttled Central distribution URL; it does not
+guarantee Apache availability or eliminate dependency-download rate limits.
