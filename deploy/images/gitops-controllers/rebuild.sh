@@ -38,8 +38,10 @@ for component in "$@"; do
       ;;
     *) echo 'Unknown component' >&2; exit 2 ;;
   esac
+  manifests=$(sha256sum go.mod go.sum)
   go mod download
   go mod verify
+  printf '%s\n' "$manifests" | sha256sum -c -
   mkdir -p "/work/context/modules/$component"
   cp go.mod go.sum "/work/context/modules/$component/"
   go test -p 1 -mod=readonly -json "$@" > "/work/tests-$component.jsonl" 2>&1
@@ -50,6 +52,7 @@ for component in "$@"; do
   else
     go build -p 1 -mod=readonly -trimpath -ldflags "$flags" -o "/work/context/bin/$binary" "$target"
   fi
+  printf '%s\n' "$manifests" | sha256sum -c -
   go version -m "/work/context/bin/$binary" > "/work/metadata-$component.txt"
   sha256sum "/work/context/bin/$binary" > "/work/sha256-$component.txt"
   echo "Completed $component"

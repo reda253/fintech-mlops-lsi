@@ -17,6 +17,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == 'reda253' && inputs.confirm_publish
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: read
       packages: write
@@ -63,6 +66,7 @@ jobs:
           cp "$RUNNER_TEMP/controller-build/source-lock.json" receipts/upstream-sources.json
           cp "$RUNNER_TEMP/controller-build/dependency-lock.json" receipts/dependencies.lock.json
           cp -R "$RUNNER_TEMP/controller-build/context/modules" receipts/modules
+          cp "$RUNNER_TEMP/controller-build/metadata-"*.txt receipts/
           sha256sum "$RUNNER_TEMP/controller-build/context/bin/"* > receipts/binary-sha256.txt
           sha256sum deploy/images/gitops-controllers/*.Dockerfile deploy/images/gitops-controllers/rebuild.sh > receipts/recipes.sha256
       - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514

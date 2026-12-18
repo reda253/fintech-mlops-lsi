@@ -77,3 +77,24 @@ Bootstrap authentication is described in [private controller bootstrap](ghcr-con
 
 Sources: [GHCR authentication and private defaults](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry),
 [workflow concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+
+## Publication blocker found during final validation
+
+The pinned Argo3.6.6 upstream image was scanned on18December with the current
+Trivy database. It still contains x/net0.62.0 in argocd/Helm and Go1.27.3 in
+Pebble / Go1.27.4 in Helm. The existing P4 replacements do not replace those
+three binaries. Even the newer stable Argo3.6.7 source still declares x/net0.62.0.
+Consequently the four-image publication is NO-GO, irrespective of PR CI passing.
+The all-four-before-any-push gate remains active, so no subset is published.
+
+An expanded rebuild needs its own qualified inputs and tests: argocd embeds UI
+assets that must be preserved, and Helm's source archive contains intentional
+hostile symlink fixtures which the existing extraction filter correctly rejects.
+No unsafe extraction exception, reduced scan threshold, binary removal, UI-less
+replacement or new unvalidated build path is included here. Exploratory inputs
+remain private outside Git. The remaining fix must be validated before Reda
+dispatches publication; this PR stays Draft.
+
+Remote checkpoint: all17 PR checks passed on a113006d6d4a4e00c2aa0643976b7e7620429b74.
+This includes SonarCloud and security checks on repository inputs, not execution
+of the manual controller publication job. Local runtime scans are separate evidence.
