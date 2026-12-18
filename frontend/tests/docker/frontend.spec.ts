@@ -13,7 +13,7 @@ test('compiled login renders and demo session survives a reload', async ({ page 
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Vue d\u2019ensemble' })).toBeVisible();
-  const simulated = page.getByText('Donn\u00e9es simul\u00e9es');
+  const simulated = page.getByText('Donn\u00e9es simul\u00e9es', { exact: true });
   await expect(simulated).toBeAttached();
   if (testInfo.project.name === 'desktop') await expect(simulated).toBeVisible();
   else await expect(simulated).toBeHidden();
