@@ -46,17 +46,17 @@ new=old[:-1]+', integrity: sha512-'+os.environ['UI_SHA512']+'}'
 assert s.count(old)==1
 p.write_text(s.replace(old,new))
 PY
-docker run --memory 8g --memory-swap 8g --cpus 2   --mount "type=bind,source=$WORK/argocd/ui,target=/src"   --mount "type=bind,source=$WORK/pnpm,target=/pnpm,readonly"   --workdir /src -e CI=true -e NODE_ENV=production -e NODE_ONLINE_ENV=online   -e NODE_OPTIONS=--max_old_space_size=6144 -e ARGO_VERSION=v3.6.6   node:24.17.0@sha256:032e78d7e54e352129831743737e3a83171d9cc5b5896f411649c597ce0b11ea   bash -ec 'node /pnpm/bin/pnpm.cjs install --frozen-lockfile --child-concurrency=2 && node /pnpm/bin/pnpm.cjs build'
+docker run --memory 8g --memory-swap 8g --cpus 2   --mount "type=bind,source=$WORK/argocd/ui,target=/src"   --mount "type=bind,source=$WORK/pnpm,target=/pnpm,readonly"   --workdir /src -e CI=true -e NODE_ENV=production -e NODE_ONLINE_ENV=online   -e NODE_OPTIONS=--max_old_space_size=6144 -e ARGO_VERSION=v3.6.6   mirror.gcr.io/library/node:24.17.0@sha256:032e78d7e54e352129831743737e3a83171d9cc5b5896f411649c597ce0b11ea   bash -ec 'node /pnpm/bin/pnpm.cjs install --frozen-lockfile --child-concurrency=2 && node /pnpm/bin/pnpm.cjs build'
 test -s "$WORK/argocd/ui/dist/app/index.html"
 
 for component in argocd helm; do
   cp "$ROOT/deploy/images/gitops-controllers/validation/$component/go.mod" "$WORK/$component/go.mod"
   cp "$ROOT/deploy/images/gitops-controllers/validation/$component/go.sum" "$WORK/$component/go.sum"
 done
-docker run --memory 7g --memory-swap 7g --cpus 2   --mount "type=bind,source=$WORK,target=/work"   -e CGO_ENABLED=0 -e GOTOOLCHAIN=local -e GOMAXPROCS=2 -e GOMEMLIMIT=5GiB -e GOWORK=off   golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868   sh -ec 'cd /work/helm; sha256sum go.mod go.sum > /work/helm-manifests; go mod download; go mod verify; go build -p 2 -mod=readonly -trimpath -o /work/bin/helm ./cmd/helm; sha256sum -c /work/helm-manifests; cd /work/argocd; sha256sum go.mod go.sum > /work/argocd-manifests; go mod download; go mod verify; go build -p 2 -mod=readonly -trimpath -ldflags "-X github.com/argoproj/argo-cd/v3/common.version=v3.6.6 -X github.com/argoproj/argo-cd/v3/common.gitCommit=3d73af9026d331c8f939192cf76d7114dd39d8b7" -o /work/bin/argocd ./cmd; sha256sum -c /work/argocd-manifests; go version -m /work/bin/argocd; go version -m /work/bin/helm' | tee "$EVIDENCE/go-build.log"
+docker run --memory 7g --memory-swap 7g --cpus 2   --mount "type=bind,source=$WORK,target=/work"   -e CGO_ENABLED=0 -e GOTOOLCHAIN=local -e GOMAXPROCS=2 -e GOMEMLIMIT=5GiB -e GOWORK=off   mirror.gcr.io/library/golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868   sh -ec 'cd /work/helm; sha256sum go.mod go.sum > /work/helm-manifests; go mod download; go mod verify; go build -p 2 -mod=readonly -trimpath -o /work/bin/helm ./cmd/helm; sha256sum -c /work/helm-manifests; cd /work/argocd; sha256sum go.mod go.sum > /work/argocd-manifests; go mod download; go mod verify; go build -p 2 -mod=readonly -trimpath -ldflags "-X github.com/argoproj/argo-cd/v3/common.version=v3.6.6 -X github.com/argoproj/argo-cd/v3/common.gitCommit=3d73af9026d331c8f939192cf76d7114dd39d8b7" -o /work/bin/argocd ./cmd; sha256sum -c /work/argocd-manifests; go version -m /work/bin/argocd; go version -m /work/bin/helm' | tee "$EVIDENCE/go-build.log"
 
 python3 -B deploy/images/gitops-controllers/prepare_sources.py --execute --output "$WORK/validated"
-builder=$(python3 -c "import json;print(json.load(open('deploy/images/gitops-controllers/sources.lock.json'))['builder']['image'])")
+builder=$(python3 -c "import json;print('mirror.gcr.io/library/'+json.load(open('deploy/images/gitops-controllers/sources.lock.json'))['builder']['image'])")
 docker run --memory 1800m --memory-swap 1800m --cpus 1   --mount "type=bind,source=$WORK/validated,target=/work"   -e GOTOOLCHAIN=local -e GOMEMLIMIT=512MiB -e GOMAXPROCS=1 -e GOWORK=off   "$builder" sh /work/rebuild.sh git-lfs kustomize
 cp "$WORK/bin/"* "$WORK/validated/context/bin/"
 cat > "$WORK/Dockerfile" <<'EOF'
