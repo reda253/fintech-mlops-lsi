@@ -61,6 +61,7 @@ docker run --memory 7g --memory-swap 7g --cpus 2   --mount "type=bind,source=$WO
 python3 -B deploy/images/gitops-controllers/prepare_sources.py --execute --output "$WORK/validated"
 builder=$(python3 -c "import json;print('mirror.gcr.io/library/'+json.load(open('deploy/images/gitops-controllers/sources.lock.json'))['builder']['image'])")
 docker run --memory 1800m --memory-swap 1800m --cpus 1   --mount "type=bind,source=$WORK/validated,target=/work"   -e GOTOOLCHAIN=local -e GOMEMLIMIT=512MiB -e GOMAXPROCS=1 -e GOWORK=off   "$builder" sh /work/rebuild.sh git-lfs kustomize
+sudo chown -R "$(id -u):$(id -g)" "$WORK/validated/context" "$WORK/validated/tests-git-lfs.jsonl" "$WORK/validated/tests-kustomize.jsonl"
 cp "$WORK/bin/"* "$WORK/validated/context/bin/"
 cat > "$WORK/Dockerfile" <<'EOF'
 FROM quay.io/argoproj/argocd:v3.6.6@sha256:f9e5538c04b2939ba54b4b880af4eeefd5cd8a87b4c64c8eb7bafb2e7fa057dc
