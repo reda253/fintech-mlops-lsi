@@ -46,7 +46,7 @@ new=old[:-1]+', integrity: sha512-'+os.environ['UI_SHA512']+'}'
 assert s.count(old)==1
 p.write_text(s.replace(old,new))
 PY
-docker run --memory 8g --memory-swap 8g --cpus 2   --mount "type=bind,source=$WORK/argocd/ui,target=/src"   --mount "type=bind,source=$WORK/pnpm,target=/pnpm,readonly"   --workdir /src -e CI=true -e NODE_ENV=production -e NODE_ONLINE_ENV=online   -e NODE_OPTIONS=--max_old_space_size=6144 -e ARGO_VERSION=v3.6.6   mirror.gcr.io/library/node:24.17.0@sha256:032e78d7e54e352129831743737e3a83171d9cc5b5896f411649c597ce0b11ea   bash -ec 'node /pnpm/bin/pnpm.cjs install --frozen-lockfile --child-concurrency=2 && node /pnpm/bin/pnpm.cjs build'
+docker run --memory 8g --memory-swap 8g --cpus 2   --mount "type=bind,source=$WORK/argocd/ui,target=/src"   --mount "type=bind,source=$WORK/pnpm,target=/pnpm,readonly"   --workdir /src -e CI=true -e NODE_ENV=production -e NODE_ONLINE_ENV=online   -e NODE_OPTIONS=--max_old_space_size=6144 -e ARGO_VERSION=v3.6.6   mirror.gcr.io/library/node:24.17.0@sha256:032e78d7e54e352129831743737e3a83171d9cc5b5896f411649c597ce0b11ea   bash -ec 'node /pnpm/bin/pnpm.mjs install --frozen-lockfile --child-concurrency=2 && node /pnpm/bin/pnpm.mjs build'
 test -s "$WORK/argocd/ui/dist/app/index.html"
 
 for component in argocd helm; do
@@ -78,3 +78,4 @@ docker run --network none --entrypoint /usr/bin/pebble argocd-validation:local v
 grep -a -q '<!doctype html>' "$WORK/bin/argocd" || grep -a -q '<!DOCTYPE html>' "$WORK/bin/argocd"
 cp "$WORK/validated/tests-git-lfs.jsonl" "$WORK/validated/tests-kustomize.jsonl" "$EVIDENCE/"
 docker save argocd-validation:local -o "$WORK/argocd.tar"
+
