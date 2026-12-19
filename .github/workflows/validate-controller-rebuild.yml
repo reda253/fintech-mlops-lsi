@@ -1,0 +1,34 @@
+name: Validate controller rebuild resources
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/validate-controller-rebuild.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  resources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Measure available resources before compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          memory_kib=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
+          cpu=$(nproc)
+          disk_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')
+          printf 'Available memory: %s KiB\nCPU: %s\nFree disk: %s KiB\n' "$memory_kib" "$cpu" "$disk_kib" | tee runner-resources.txt
+          # Upstream UI build config uses an 8 GiB Node heap before Go/Docker overhead.
+          if (( memory_kib < 8388608 || cpu < 2 || disk_kib < 15728640 )); then
+            echo "::error::Insufficient runner resources for the upstream UI build and its build overhead."
+            exit 1
+          fi
+      - name: Retain resource measurements
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: controller-rebuild-resources-${{ github.run_id }}
+          path: runner-resources.txt
+          if-no-files-found: warn
