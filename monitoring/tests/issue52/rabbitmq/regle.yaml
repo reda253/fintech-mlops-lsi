@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: RabbitMqDlqMessagesPresent
+        expr: |
+          rabbitmq_queue_messages{queue=~".*dlq.*"} >= 1
+        for: 1m
+        labels:
+          severity: warning
+          application: rabbitmq
+        annotations:
+          summary: "Messages présents en DLQ RabbitMQ ({{ $labels.queue }})"
+          description: "La file Dead-Letter {{ $labels.queue }} contient {{ $value }} message(s) non traités."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-09-errors-alerts"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"

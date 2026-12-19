@@ -1,0 +1,18 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: HpaMaxedOut
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace=~"fintech|ml"}
+          >=
+          kube_horizontalpodautoscaler_spec_max_replicas{namespace=~"fintech|ml"}
+        for: 5m
+        labels:
+          severity: warning
+          application: "{{ $labels.horizontalpodautoscaler }}"
+        annotations:
+          summary: "HPA au maximum pour {{ $labels.horizontalpodautoscaler }}"
+          description: "Le nombre de replicas a atteint le plafond max_replicas pendant 5 minutes."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-04-load-scalability"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/cpu-high.md"

@@ -1,0 +1,16 @@
+groups:
+  - name: revue-ml-test
+    interval: 1m
+    rules:
+      - alert: HighMlUncertaintyReviewRate
+        expr: |
+          ml:review_rate:10m > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          application: ml-service
+        annotations:
+          summary: "Incertitude ML élevée -> file de revue humaine > 5 %"
+          description: "La part des transactions incertaines ({0,1} ou vides) est de {{ $value | humanizePercentage }} sur 10 min (attendu <= 2 %). Dérive probable."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-08-prediction-uncertainty"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/ml-uncertainty-and-coverage.md"

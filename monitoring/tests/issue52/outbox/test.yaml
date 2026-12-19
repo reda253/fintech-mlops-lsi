@@ -1,0 +1,27 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: file fictive depasse seuil puis revient normale
+    interval: 1m
+    input_series:
+      - series: 'outbox_pending{application="service-test"}'
+        values: '100 101 101 101 99'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OutboxBacklogHigh
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: OutboxBacklogHigh
+        exp_alerts:
+          - exp_labels:
+              application: service-test
+              severity: warning
+            exp_annotations:
+              summary: 'Outbox en retard (outbox_pending > 100)'
+              description: '101 événements attendent dans la table transactionnelle outbox depuis 2 minutes.'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-05-high-availability'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md'
+      - eval_time: 4m
+        alertname: OutboxBacklogHigh
+        exp_alerts: []

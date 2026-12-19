@@ -1,0 +1,16 @@
+groups:
+  - name: gateway-errors-test
+    interval: 1m
+    rules:
+      - alert: HighGatewayErrorRate
+        expr: |
+          app:http_errors:ratio1m{application="api-gateway"} > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          application: api-gateway
+        annotations:
+          summary: "Taux d'erreur HTTP 5xx > 5 % sur api-gateway"
+          description: "La proportion d'erreurs 5xx sur api-gateway est de {{ $value | humanizePercentage }} depuis 2 minutes."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-09-errors-alerts"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md"

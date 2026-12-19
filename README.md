@@ -4,6 +4,31 @@ Real-time card-fraud risk platform: every transaction is scored by a calibrated 
 
 > Full report — sections are filled by each member before J8 (03/01/2027). Architecture reference: [`docs/specs/Architecture_Plateforme_FinTech_MLOps_1.pdf`](docs/specs/Architecture_Plateforme_FinTech_MLOps_1.pdf).
 
+> **Lecture du projet** — Cette page réunit les contributions de l’équipe : architecture, apprentissage automatique, MLOps, DevOps, frontend et observabilité. Les schémas facilitent la lecture ; les sections techniques et documents de référence font foi.
+>
+> **État et transparence** — Le frontend peut utiliser des données simulées et l’authentification de démonstration. Un écran affiché ne prouve pas à lui seul qu’un service est connecté. La disponibilité des services et des notifications dépend de l’environnement.
+
+### Vue d’ensemble du parcours
+
+![Schéma du parcours fonctionnel de la plateforme](docs/images/readme/architecture.png)
+
+*Vue fonctionnelle cible : les connexions effectivement disponibles doivent être vérifiées dans l’environnement utilisé.*
+
+### Pipelines et observabilité en un regard
+
+| Parcours | Lecture rapide | Approfondir |
+|---|---|---|
+| **ML / MLOps** | Préparer, entraîner, calibrer, évaluer et enregistrer un modèle | [Machine learning](#2-machine-learning) · [MLOps et serving](#3-mlops-and-model-serving) |
+| **CI et livraison** | Vérifier le code, construire les images et préparer la livraison | [Workflows GitHub](.github/workflows/) · [DevOps](#4-devops) |
+| **Observabilité** | Collecter métriques et logs, visualiser et évaluer les alertes | [Frontend et observabilité](#5-frontend-and-observability) · [Runbooks](monitoring/runbooks/README.md) |
+| **Preuves d’alerte** | Distinguer tests de règles fictifs et alertes observées | [Tests issue #52](monitoring/tests/issue52/README.md) · [Bilan des preuves](docs/preuves/issue52/README.md) |
+
+![Schéma du pipeline machine learning](docs/images/readme/pipeline-ml.png)
+
+![Schéma des activités CI et livraison](docs/images/readme/livraison-ci.png)
+
+*Les workflows CI possèdent chacun leurs propres déclencheurs et dépendances : le schéma est une vue d’ensemble, pas la preuve d’une chaîne unique ni d’un déploiement automatique.*
+
 ## Table of contents
 1. [Architecture microservices](#1-architecture-microservices) — P1
 2. [Machine learning, statistical validation, uncertainty](#2-machine-learning) — P2
@@ -332,7 +357,100 @@ controller and HA activation still need headroom, team approval and runtime
 validation. Never delete/recreate a cluster or PVC to resolve an adoption conflict.
 
 ## 5. Frontend and observability
-_TODO (P5)_
+
+### 5.1 Interface frontend
+
+L’interface **React / Vite** regroupe des pages de pilotage de la fraude, des
+transactions, de revue, d’administration, de monitoring et de ML. Les écrans
+permettent de parcourir les informations disponibles selon le rôle et les
+fonctionnalités effectivement implémentées.
+
+> **Mode démonstration.** Certaines pages, graphiques et actions utilisent des
+> données fictives. Leur affichage ne prouve ni la présence de données réelles,
+> ni une connexion aux API, ni la persistance après actualisation. Les états
+> vides et les erreurs de services doivent rester distincts d’une valeur nulle.
+
+L’image Docker frontend utilise par défaut le mode démo et les mocks
+(`FRONTEND_AUTH_MODE=demo`, `FRONTEND_USE_MOCKS=true`). L’authentification JWT
+frontend n’est pas entièrement implémentée : changer un drapeau ne suffit pas
+à connecter les pages aux API réelles. Les variables `VITE_*` sont visibles
+dans les ressources envoyées au navigateur : **ne jamais y mettre de secret**.
+
+Le [guide Docker frontend](docs/frontend-docker.md) détaille prérequis,
+configuration, démarrage, proxy et limites. Dans sa configuration Compose par
+défaut, l’interface utilise `http://localhost:8087` ; le port et les services
+effectivement démarrés peuvent varier. Le point de santé du frontend ne
+prouve pas que toute la plateforme ou la gateway fonctionne.
+
+#### Vérifications frontend
+
+Depuis le dossier `frontend` :
+
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+Ces commandes ne remplacent pas les tests navigateur ni les tests d’intégration
+avec les services réels. Consulter le guide Docker pour les tests associés.
+
+### 5.2 Workflow d’observabilité
+
+![Schéma des flux de métriques et de logs](docs/images/readme/observabilite.png)
+
+| Élément | Rôle | Point d’attention |
+|---|---|---|
+| **Prometheus** | Collecte les métriques et évalue des règles. | Une série absente ou `No data` n’est pas un zéro mesuré. |
+| **Alloy** | Collecte les journaux des pods pour Loki. | Son état et sa configuration doivent être vérifiés. |
+| **Loki** | Stocke et interroge les logs ; évalue les règles Loki configurées. | Un log injecté directement ne valide pas la collecte Alloy. |
+| **Grafana** | Présente dashboards, requêtes et états des alertes. | Une page de démonstration frontend n’est pas une lecture Grafana en direct. |
+| **Alertmanager** | Route les alertes selon sa configuration active. | L’état `Firing` ne prouve pas la réception d’une notification. |
+
+La documentation du projet décrit une configuration Discord possible ; son
+activation effective et ses destinataires doivent être vérifiés dans chaque
+environnement. Lors de l’inspection locale, le point de contact `null`
+affichait « No integrations configured » : cette observation ne valide pas
+la livraison des notifications et ne décrit pas tous les environnements.
+
+Références : [monitoring Kubernetes](docs/monitoring-kubernetes.md),
+[monitoring Docker](docs/monitoring-docker.md),
+[dashboards et alertes](docs/monitoring-dashboards-alerts.md) et
+[index des runbooks](monitoring/runbooks/README.md). Les installations Docker
+Compose et Kubernetes peuvent correspondre à des instances Grafana distinctes.
+
+#### Accès local à Grafana Kubernetes
+
+Une fois la pile installée et Grafana prêt :
+
+```sh
+kubectl -n monitoring port-forward svc/prometheus-grafana 13001:80
+```
+
+Garder le terminal ouvert et consulter `http://localhost:13001`. Si le port est
+occupé, choisir un port local libre. Obtenir les identifiants par le canal
+approuvé par l’équipe ; ne pas les copier dans le README ni les captures.
+Arrêter le transfert avec `Ctrl+C` lorsqu’il n’est plus nécessaire.
+
+### 5.3 Alertes, expériences et preuves
+
+![Schéma du cycle d’un test d’alerte](docs/images/readme/test-alerte.png)
+
+Dans **Grafana → Alerting → Alert rules**, consulter les règles Prometheus et
+Loki ainsi que leurs instances. Avant un essai, confirmer le périmètre,
+l’autorisation, les effets sur les services et le routage des notifications.
+Les simulations doivent être identifiées comme telles et les ressources
+créées pour le test nettoyées à la fin.
+
+Les [tests isolés de l’issue #52](monitoring/tests/issue52/README.md) utilisent
+`promtool` et des séries fictives, avec vérification préalable des règles
+copiées. Ils couvrent au moins un scénario par règle Prometheus du projet,
+mais ne prouvent pas que toutes les branches, les *recording rules*, les règles
+chargées dans le cluster ou les notifications ont été vérifiées. Le
+[bilan des preuves](docs/preuves/issue52/README.md) distingue les captures
+existantes des vérifications restant à confirmer avec l’équipe.
+
 
 ## 6. How to run
 _TODO_ — prerequisites: JDK 21, Docker, kind, kubectl.

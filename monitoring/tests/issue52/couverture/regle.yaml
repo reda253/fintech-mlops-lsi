@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: ConformalCoverageDrop
+        expr: |
+          risk:conformal_coverage:30m < 0.90
+        for: 5m
+        labels:
+          severity: critical
+          application: risk-service
+        annotations:
+          summary: "Couverture conforme en baisse (< (1 - alpha) - 0,05)"
+          description: "La couverture conforme mesurée ({{ $value | humanizePercentage }}) est descendue sous 90 % (cible 1 - alpha = 95 %)."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-08-prediction-uncertainty"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/ml-uncertainty-and-coverage.md"

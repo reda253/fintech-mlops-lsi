@@ -1,0 +1,18 @@
+groups:
+  - name: service-unavailable-test
+    interval: 30s
+    rules:
+      - alert: ServiceUnavailable
+        expr: |
+          kube_deployment_status_replicas_available{namespace=~"fintech|ml|data"} == 0
+          or
+          probe_success{job="fintech-http-blackbox"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          application: "{{ $labels.deployment }}"
+        annotations:
+          summary: "Service indisponible : {{ $labels.deployment }} ({{ $labels.namespace }})"
+          description: "Aucun pod disponible ou sonde HTTP blackbox en échec depuis plus d'une minute."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-01-system-health"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"

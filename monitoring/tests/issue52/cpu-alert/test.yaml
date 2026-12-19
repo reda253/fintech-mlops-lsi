@@ -1,0 +1,32 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: utilisation CPU fictive depasse le seuil puis redescend
+    interval: 1m
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{namespace="fintech",pod="pod-test",container="service-test"}'
+        values: '0 54 108 162 216 270 270 270'
+      - series: 'kube_pod_container_resource_limits{namespace="fintech",pod="pod-test",container="service-test",resource="cpu"}'
+        values: '1x7'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighContainerCpuUsage
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HighContainerCpuUsage
+        exp_alerts:
+          - exp_labels:
+              application: service-test
+              container: service-test
+              namespace: fintech
+              pod: pod-test
+              severity: warning
+            exp_annotations:
+              summary: 'CPU > 80 % sur pod-test (fintech)'
+              description: "Le conteneur service-test consomme 90% de sa limite CPU depuis plus de 2 minutes (l'HPA à 70 % ne suffit plus)."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-04-load-scalability'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/cpu-high.md'
+      - eval_time: 6m
+        alertname: HighContainerCpuUsage
+        exp_alerts: []

@@ -1,0 +1,27 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: taux erreurs cinq cents depasse puis revient en dessous du seuil
+    interval: 1m
+    input_series:
+      - series: 'app:http_errors:ratio1m{application="api-gateway"}'
+        values: '0.01 0.10 0.10 0.10 0.01 0.01'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighGatewayErrorRate
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HighGatewayErrorRate
+        exp_alerts:
+          - exp_labels:
+              application: api-gateway
+              severity: critical
+            exp_annotations:
+              summary: "Taux d'erreur HTTP 5xx > 5 % sur api-gateway"
+              description: "La proportion d'erreurs 5xx sur api-gateway est de 10% depuis 2 minutes."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-09-errors-alerts'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md'
+      - eval_time: 4m
+        alertname: HighGatewayErrorRate
+        exp_alerts: []

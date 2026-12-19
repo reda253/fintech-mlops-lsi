@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: CircuitBreakerOpen
+        expr: |
+          resilience4j_circuitbreaker_state{state="open"} == 1
+        for: 1m
+        labels:
+          severity: warning
+          application: "{{ $labels.application }}"
+        annotations:
+          summary: "Circuit breaker ouvert ({{ $labels.name }})"
+          description: "Le circuit breaker {{ $labels.name }} sur {{ $labels.application }} est à l'état OPEN (mode fail-safe activé)."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-02-microservices-red"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"
