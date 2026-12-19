@@ -22,6 +22,7 @@ fetch https://codeload.github.com/argoproj/argo-cd/tar.gz/3d73af9026d331c8f93919
 fetch https://codeload.github.com/helm/helm/tar.gz/cd79a8946f4c14b5c153fe988f14d0b2fe32f11c 17a502a858f54a149149ca6a681b6637626896403540e4b94d01322422f0a6b2 "$WORK/helm.tgz"
 fetch https://github.com/canonical/pebble/releases/download/v1.33.5/pebble_v1.33.5_linux_amd64.tar.gz 8cfb6d9cb44f63f30af5bbe662e0d5362f1c7911085e2e351c868fac11ca96f3 "$WORK/pebble.tgz"
 fetch https://registry.npmjs.org/pnpm/-/pnpm-12.3.4.tgz 08a3d2d539b377a6b7ea2469b612672255ca71c30a62698530582cb9d35c268f "$WORK/pnpm.tgz"
+fetch https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.3.4.tgz 9b1c95fc413600ca75a51ebe8332d7019dc3568fd4187f5a5f2df4a156efb65c "$WORK/pnpm-native.tgz"
 fetch https://codeload.github.com/argoproj/argo-ui/tar.gz/f941b0a3ca094066dd9d5e002f48acdc5fda45a0 b323579fc70bc42dffa9a698d8870ae1bc12f2adb9baa3b59ec4618c82416c6c "$WORK/argo-ui.tgz"
 
 mkdir "$WORK/argocd" "$WORK/helm" "$WORK/pebble" "$WORK/pnpm"
@@ -29,6 +30,8 @@ tar -xzf "$WORK/argocd.tgz" --strip-components=1 -C "$WORK/argocd"
 tar -xzf "$WORK/helm.tgz" --strip-components=1 --exclude='*/internal/chart/v3/loader/testdata/frobnitz_with_dev_null/null' --exclude='*/internal/third_party/dep/fs/testdata/symlinks/invalid-symlink' --exclude='*/internal/third_party/dep/fs/testdata/symlinks/windows-file-symlink' --exclude='*/pkg/chart/v2/loader/testdata/frobnitz_with_dev_null/null' -C "$WORK/helm"
 tar -xzf "$WORK/pebble.tgz" -C "$WORK/pebble"
 tar -xzf "$WORK/pnpm.tgz" --strip-components=1 -C "$WORK/pnpm"
+tar -xOzf "$WORK/pnpm-native.tgz" package/pnpm > "$WORK/pnpm/pnpm-native"
+chmod 755 "$WORK/pnpm/pnpm-native"
 pebble=$(find "$WORK/pebble" -type f -name pebble -print -quit)
 test -n "$pebble"
 echo "419292a1b737055280b5c8e658189f809b0461552a9f52dc8e8498ea39f6b0be  $pebble" | sha256sum -c -
