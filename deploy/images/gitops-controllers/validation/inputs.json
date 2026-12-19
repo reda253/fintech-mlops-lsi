@@ -1,0 +1,40 @@
+{
+  "source_keys": {
+    "argocd": {
+      "tag": "v3.6.6",
+      "commit": "3d73af9026d331c8f939192cf76d7114dd39d8b7",
+      "source_url": "https://codeload.github.com/argoproj/argo-cd/tar.gz/3d73af9026d331c8f939192cf76d7114dd39d8b7",
+      "archive_sha256": "d5ba9c70b132362cdc7e0ee498419102dae8f6c0afb17d08f73caee3ad97418d"
+    },
+    "helm": {
+      "tag": "v4.3.3",
+      "commit": "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+      "source_url": "https://codeload.github.com/helm/helm/tar.gz/cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+      "archive_sha256": "17a502a858f54a149149ca6a681b6637626896403540e4b94d01322422f0a6b2"
+    }
+  },
+  "modules": {
+    "argocd/go.mod": "b5e89355713e9077996229660aac4dfe949730fd83ec2957d90100b2606d4936",
+    "argocd/go.sum": "62093107fff83895de0ceededbc2d7611451fd2cbb0918681f3f5545c454a151",
+    "helm/go.mod": "33bfe3308822cdb9a2aebe33077e6267d866f7f024a6dbd684065d4e28b15947",
+    "helm/go.sum": "2f3335da4ae08e12e161359cbea7e04f93c2c2208e4ac3bec8bb8a90285692c6"
+  },
+  "node_image": "node:24.17.0@sha256:032e78d7e54e352129831743737e3a83171d9cc5b5896f411649c597ce0b11ea",
+  "local_recipe_state": "staged, no build or final runtime scan",
+  "pebble": {
+    "name": "pebble_v1.33.5_linux_amd64.tar.gz",
+    "digest": "sha256:8cfb6d9cb44f63f30af5bbe662e0d5362f1c7911085e2e351c868fac11ca96f3",
+    "size": 4419660,
+    "browser_download_url": "https://github.com/canonical/pebble/releases/download/v1.33.5/pebble_v1.33.5_linux_amd64.tar.gz"
+  },
+  "argo_ui": {
+    "url": "https://codeload.github.com/argoproj/argo-ui/tar.gz/f941b0a3ca094066dd9d5e002f48acdc5fda45a0",
+    "sha256": "b323579fc70bc42dffa9a698d8870ae1bc12f2adb9baa3b59ec4618c82416c6c",
+    "size": 528727
+  },
+  "pnpm": {
+    "url": "https://registry.npmjs.org/pnpm/-/pnpm-12.3.4.tgz",
+    "sha256": "08a3d2d539b377a6b7ea2469b612672255ca71c30a62698530582cb9d35c268f",
+    "integrity": "sha512-lhqkH7B32joEpEHZ+OFevAyW2o73ELLrZ7+e58sGEOq9SPH9hfUc/+c4RnhfoPh8VqOocqHYk/hEZ0G1zORUVw=="
+  }
+}

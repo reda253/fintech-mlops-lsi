@@ -1,34 +1,62 @@
-name: Validate controller rebuild resources
+name: Validate controller rebuild
 on:
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/validate-controller-rebuild.yml
+      - deploy/images/gitops-controllers/validation/**
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: controller-rebuild-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 jobs:
-  resources:
+  validation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Measure available resources before compilation
+    timeout-minutes: 150
+    defaults:
+      run:
         shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Authenticate Docker Hub source pulls
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+      - name: Rebuild targeted controller binaries and run initial functional tests
+        run: bash deploy/images/gitops-controllers/validation/run.sh
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+        if: always()
+        with:
+          version: v0.70.0
+          cache: true
+      - name: Block on high or critical vulnerabilities or secrets
+        if: always()
         run: |
           set -euo pipefail
-          memory_kib=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
-          cpu=$(nproc)
-          disk_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')
-          printf 'Available memory: %s KiB\nCPU: %s\nFree disk: %s KiB\n' "$memory_kib" "$cpu" "$disk_kib" | tee runner-resources.txt
-          # Upstream UI build config uses an 8 GiB Node heap before Go/Docker overhead.
-          if (( memory_kib < 8388608 || cpu < 2 || disk_kib < 15728640 )); then
-            echo "::error::Insufficient runner resources for the upstream UI build and its build overhead."
+          mkdir -p controller-evidence
+          if ! test -f "$RUNNER_TEMP/controller-validation/argocd.tar"; then
+            echo 'Candidate image not built; no security result.' | tee controller-evidence/scan-status.txt
             exit 1
           fi
-      - name: Retain resource measurements
+          set +e
+          trivy image --input "$RUNNER_TEMP/controller-validation/argocd.tar" --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 --format json --output "$RUNNER_TEMP/controller-scan.json"
+          result=$?
+          set -e
+          if test -s "$RUNNER_TEMP/controller-scan.json"; then
+            python3 -B deploy/bootstrap/controller_scan_summary.py --input "$RUNNER_TEMP/controller-scan.json" --output controller-evidence/trivy-summary.json
+          fi
+          echo "Trivy exit code: $result" | tee controller-evidence/scan-status.txt
+          exit "$result"
+      - name: Retain validation evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: controller-rebuild-resources-${{ github.run_id }}
-          path: runner-resources.txt
+          name: controller-rebuild-${{ github.run_id }}-${{ github.run_attempt }}
+          path: controller-evidence/
           if-no-files-found: warn
+          retention-days: 14
