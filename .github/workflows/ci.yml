@@ -59,6 +59,12 @@ jobs:
       - name: Test isolated restore readiness probe
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_postgres_restore_probe.py
 
+      - name: Test controller mirror publication boundaries and frozen input integrity
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_mirror_images.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_controller_scan_summary.py
+          python3 -B -m unittest discover -s deploy/images/gitops-controllers -p test_prepare_sources.py
+
       - name: Check repository structure
         run: |
           test -f docker-compose.yml

@@ -1,0 +1,95 @@
+# Private GHCR bootstrap before controller installation
+
+This is a reviewed runbook, not authorization to change the shared cluster.
+Do not run these mutation steps until shared-cluster adoption is authorized.
+Keep existing Secrets, PVCs and controllers. Review context explicitly on every
+command. Controller publication and bootstrap credentials have different lifetimes.
+
+## Credential prerequisite
+
+Publication uses only the repository `GITHUB_TOKEN`; it expires and is unsuitable
+as a durable Kubernetes pull credential. Outside Actions, GHCR documents classic
+PAT authentication. Reda must approve a dedicated machine identity with access
+only to the four controller packages and a `read:packages` credential, without
+write/delete privileges or unnecessary repository scope. Never send it in chat,
+commit it, put it in a PR, pass it in a command-line argument or store it in CI
+artifacts. If this separate runtime credential is not approved, private-image
+bootstrap is blocked; do not substitute a personal publishing token or make the
+packages public. Kubernetes Secret data is base64 encoding, not encryption.
+
+## Namespace placement and manual creation
+
+The imagePullSecret must exist in each Pod's namespace before installing Argo CD
+or Sealed Secrets: `argocd` and the current P4 controller namespace `kube-system`.
+Confirm the reviewed installation still uses those namespaces. Namespace-local
+Secrets are not shared automatically. The example creates a NEW Secret named
+`ghcr-pull`; it deliberately fails if that name already exists. Inspect metadata
+only and coordinate ownership/rotation rather than replacing an existing Secret.
+
+After authorization, in a private PowerShell session with administrative access
+to the explicitly approved context, enter the username and credential via prompts:
+
+```powershell
+$pullUser = Read-Host 'Approved read-only GHCR machine username'
+$pullSecure = Read-Host 'Read-only package credential (hidden)' -AsSecureString
+$pullPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($pullSecure)
+try {
+    $pullPlain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pullPtr)
+    $pullAuth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pullUser + ':' + $pullPlain))
+    $pullConfig = @{auths=@{'ghcr.io'=@{auth=$pullAuth}}} | ConvertTo-Json -Depth 6 -Compress
+    foreach ($pullNamespace in @('argocd', 'kube-system')) {
+        $pullSecret = @{
+            apiVersion='v1'; kind='Secret'; type='kubernetes.io/dockerconfigjson'
+            metadata=@{name='ghcr-pull';namespace=$pullNamespace}
+            data=@{'.dockerconfigjson'=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pullConfig))}
+        }
+        $pullSecret | ConvertTo-Json -Depth 8 -Compress |
+            kubectl --context kind-fintech -n $pullNamespace create -f -
+        if ($LASTEXITCODE -ne 0) { throw 'Bootstrap creation stopped; preserve existing resources and inspect metadata only' }
+    }
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pullPtr)
+    $pullPlain=$null; $pullAuth=$null; $pullConfig=$null; $pullSecret=$null
+    $pullSecure.Dispose()
+}
+```
+
+This avoids token arguments, files and command history. Managed strings may
+remain in process memory; close the private session afterwards. Do not enable
+shell tracing/transcripts or print variables. The prerequisite namespaces must
+already exist under the authorized installation plan. A partial creation is not
+rolled back or deleted automatically.
+
+## Installation and validation
+
+Use the published digest receipts, never a locally predicted registry digest.
+The reviewed Argo Helm values must set `global.imagePullSecrets` to
+`[{name: ghcr-pull}]`; inspect the rendered Pod templates of every component.
+Wire Sealed Secrets' Deployment Pod template `spec.imagePullSecrets` to the same
+name in its own namespace. Verify rendered manifests and namespace before apply.
+RBAC for bootstrap creation must be limited to the operator's required namespaces;
+do not give application service accounts general Secret read/list privileges.
+The kubelet performs image pulls using the Pod's named Secret.
+
+Do not seal this initial credential using a controller that has not yet started.
+Keep bootstrap Secret material outside Git in the approved credential manager.
+Sealed Secrets encryption and recovery-key management begin after installation;
+any later change in ownership of bootstrap Secrets requires a separate review.
+
+After authorization, prove authentication with a controlled fresh Pod pull for
+each private digest, using the reviewed Secret and `imagePullPolicy: Always`.
+A running cached Pod alone is not evidence of registry access. Check pull events
+without dumping Secret values; collect only status and immutable image references.
+Do not restart existing controllers merely to test credentials without approval.
+
+## Rotation
+
+Create `ghcr-pull-next` in both namespaces with a newly approved read-only
+credential, update reviewed Pod templates and validate fresh authorized pulls.
+Only after successful rollout should Reda revoke the old credential. Retain old
+Secrets until an explicit cleanup decision; no automated deletion is included.
+Record credential owner, expiry and rotation date without recording its value.
+A revoked credential or denied package grant is a deployment blocker.
+
+Sources: [GHCR credentials](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry),
+[Kubernetes private image pulls](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/).
