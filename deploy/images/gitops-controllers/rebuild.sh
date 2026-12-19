@@ -2,7 +2,7 @@
 set -eu
 # Run only inside the pinned, resource-bounded Go builder. /work holds verified
 # source archives and output artifacts, never shared-cluster credentials.
-apk add --no-cache git make ca-certificates build-base
+apk --no-network add --no-cache --upgrade /work/context/os-packages/builder/*.apk
 mkdir -p /work/context/bin /work/context/modules
 for component in "$@"; do
   echo "Starting $component"
@@ -10,15 +10,11 @@ for component in "$@"; do
   export CGO_ENABLED=0
   case "$component" in
     sealed-secrets)
-      go get golang.org/x/net@v0.62.0
       set -- ./pkg/crypto ./pkg/controller ./pkg/kubeseal
       target='./cmd/controller'; binary='controller'; flags='-s -w'
       ;;
     git-lfs)
-      # x/net 0.62 requires x/crypto 0.58 and x/text 0.43; let Go resolve
-      # those minimum compatible versions rather than forcing older fixes.
-      go get golang.org/x/net@v0.62.0
-      go get github.com/klauspost/compress@v1.20.2
+      # Security module versions are frozen in the committed manifests.
       set -- ./config ./filepathfilter ./lfshttp ./tq golang.org/x/crypto/ssh
       target='.'; binary='git-lfs'; flags='-s -w'
       ;;
@@ -33,23 +29,19 @@ for component in "$@"; do
     dex)
       # Match the upstream image: SQLite support requires CGO.
       export CGO_ENABLED=1
-      go get github.com/go-jose/go-jose/v4@v4.1.6 golang.org/x/net@v0.62.0
-      set -- ./server ./storage/memory ./storage/sql
+      set -- ./server ./storage/memory ./storage/sql ./cmd/docker-entrypoint
       target='./cmd/dex'; binary='dex'; flags='-s -w -X main.version=v2.46.1+fintech.security.1 -extldflags=-static'
       ;;
     gomplate)
-      go get golang.org/x/net@v0.62.0
-      go get github.com/go-git/go-git/v5@v5.19.2 github.com/go-jose/go-jose/v4@v4.1.6 google.golang.org/grpc@v1.83.2
       set -- ./math ./strings ./regexp golang.org/x/net/html
       target='./cmd/gomplate'; binary='gomplate'; flags='-s -w'
       ;;
     *) echo 'Unknown component' >&2; exit 2 ;;
   esac
-  go mod tidy
-  if [ "$component" = git-lfs ]; then
-    # External SSH unit tests use terminal fixtures not imported at runtime.
-    go get golang.org/x/crypto/ssh/terminal@v0.58.0
-  fi
+  manifests=$(sha256sum go.mod go.sum)
+  go mod download
+  go mod verify
+  printf '%s\n' "$manifests" | sha256sum -c -
   mkdir -p "/work/context/modules/$component"
   cp go.mod go.sum "/work/context/modules/$component/"
   go test -p 1 -mod=readonly -json "$@" > "/work/tests-$component.jsonl" 2>&1
@@ -60,6 +52,12 @@ for component in "$@"; do
   else
     go build -p 1 -mod=readonly -trimpath -ldflags "$flags" -o "/work/context/bin/$binary" "$target"
   fi
+  if [ "$component" = dex ]; then
+    CGO_ENABLED=0 go build -p 1 -mod=readonly -trimpath -ldflags '-s -w' -o /work/context/bin/docker-entrypoint ./cmd/docker-entrypoint
+    go version -m /work/context/bin/docker-entrypoint > /work/metadata-dex-entrypoint.txt
+    sha256sum /work/context/bin/docker-entrypoint > /work/sha256-dex-entrypoint.txt
+  fi
+  printf '%s\n' "$manifests" | sha256sum -c -
   go version -m "/work/context/bin/$binary" > "/work/metadata-$component.txt"
   sha256sum "/work/context/bin/$binary" > "/work/sha256-$component.txt"
   echo "Completed $component"

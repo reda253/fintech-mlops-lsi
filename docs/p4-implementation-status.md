@@ -1,6 +1,8 @@
 # P4 implementation branch — 8 December 2026
 
-**Current status:** see [14 December technical validation](p4-technical-validation-20261214.md),
+**Current source-integration checkpoint:** see [19 December PR152 integration](p4-pr152-integration.md).
+
+**Earlier validation evidence:** see [14 December technical validation](p4-technical-validation-20261214.md),
 [latest integration validation](p4-integration-validation.md),
 [9 December remote review](p4-remote-validation.md) and
 the [8 December validation and compliance report](p4-d24-validation-report.md).

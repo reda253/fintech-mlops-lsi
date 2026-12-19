@@ -2,7 +2,8 @@ import { createBrowserRouter, createMemoryRouter, type RouteObject } from 'react
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { WelcomePage } from '@/features/welcome/WelcomePage';
-import { PlaceholderPage } from '@/features/placeholder/PlaceholderPage';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { UsersPage, AuditPage, MonitoringPage, GrafanaPage, ProfilePage } from '@/features/dashboard/RemainingPages';
 import { ForbiddenPage, NotFoundPage } from '@/features/placeholder/StatusPages';
 import { ClientsPage } from '@/features/customers/ClientsPage';
 import { ClientDetailPage } from '@/features/customers/ClientDetailPage';
@@ -28,9 +29,9 @@ export const routes: RouteObject[] = [
       {
         element: <AppShell />,
         children: [
-          { path: PATHS.dashboard, element: <PlaceholderPage title="Vue d’ensemble" lot={2} mockup="02 / 03 — dashboards" /> },
+          { path: PATHS.dashboard, element: <DashboardPage /> },
           { path: PATHS.forbidden, element: <ForbiddenPage /> },
-          { path: PATHS.profile, element: <PlaceholderPage title="Profil" lot={5} mockup="page minimale (design system)" /> },
+          { path: PATHS.profile, element: <ProfilePage /> },
           {
             element: <RequirePermission permission="customers:read" />,
             children: [
@@ -71,17 +72,17 @@ export const routes: RouteObject[] = [
           },
           {
             element: <RequirePermission permission="users:manage" />,
-            children: [{ path: PATHS.users, element: <PlaceholderPage title="Utilisateurs" lot={5} mockup="14 — utilisateurs" /> }],
+            children: [{ path: PATHS.users, element: <UsersPage /> }],
           },
           {
             element: <RequirePermission permission="audit:read" />,
-            children: [{ path: PATHS.audit, element: <PlaceholderPage title="Audit et traçabilité" lot={5} mockup="15 — audit" /> }],
+            children: [{ path: PATHS.audit, element: <AuditPage /> }],
           },
           {
             element: <RequirePermission permission="monitoring:read" />,
             children: [
-              { path: PATHS.monitoring, element: <PlaceholderPage title="Monitoring" lot={5} mockup="16 — monitoring" /> },
-              { path: PATHS.grafana, element: <PlaceholderPage title="Grafana" lot={5} mockup="17 — portail Grafana (lien externe)" /> },
+              { path: PATHS.monitoring, element: <MonitoringPage /> },
+              { path: PATHS.grafana, element: <GrafanaPage /> },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

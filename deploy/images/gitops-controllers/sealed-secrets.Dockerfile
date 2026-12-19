@@ -2,4 +2,4 @@ FROM docker.io/bitnami/sealed-secrets-controller:0.41.2@sha256:e63ec6ec2b12a471b
 COPY --chmod=0755 bin/controller /usr/local/bin/controller
 USER 1001
 LABEL org.opencontainers.image.source="https://github.com/reda253/fintech-mlops-lsi" \
-      org.opencontainers.image.description="Sealed Secrets 0.41.2 with x/net 0.62.0"
+      org.opencontainers.image.description="Sealed Secrets 0.41.2 with x/net 0.64.0"

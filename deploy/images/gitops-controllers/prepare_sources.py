@@ -7,6 +7,8 @@ import shutil
 import tarfile
 from urllib.request import urlopen
 
+from package_lock import prepare, validate
+
 COMPONENTS = ('git-lfs', 'kustomize', 'sealed-secrets', 'dex', 'gomplate')
 HERE = Path(__file__).resolve().parent
 
@@ -30,6 +32,8 @@ def main():
     parser.add_argument('--execute', action='store_true')
     args = parser.parse_args()
     lock = json.loads((HERE / 'sources.lock.json').read_text())
+    dependencies = json.loads((HERE / 'dependencies.lock.json').read_text())
+    validate(dependencies)
     if not args.execute:
         print(json.dumps({name: lock[name]['commit'] for name in COMPONENTS}))
         return
@@ -46,10 +50,15 @@ def main():
         with urlopen(expected_url, timeout=90) as response:
             archive.write_bytes(response.read())
         extract_checked(archive, sources / name, entry['archive_sha256'])
-        print('Verified source: ' + name, flush=True)
+        module_root = sources/name/('kustomize' if name == 'kustomize' else '')
+        for manifest in ('go.mod', 'go.sum'):
+            shutil.copyfile(HERE/'modules'/name/manifest, module_root/manifest)
+        print('Verified source and frozen modules: ' + name, flush=True)
     shutil.copyfile(HERE / 'sources.lock.json', work / 'source-lock.json')
     (work / 'rebuild.sh').write_bytes((HERE / 'rebuild.sh').read_bytes().replace(b'\r\n', b'\n'))
     (work / 'context').mkdir()
+    prepare(work/'context', dependencies)
+    shutil.copyfile(HERE/'dependencies.lock.json', work/'dependency-lock.json')
 
 
 if __name__ == '__main__':
