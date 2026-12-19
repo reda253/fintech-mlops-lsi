@@ -1,0 +1,29 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: application degradee fictive puis retour
+    interval: 1m
+    input_series:
+      - series: 'argocd_app_info{health_status="Degraded",name="application-test"}'
+        values: '0 1 1 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ArgoCdApplicationDegraded
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ArgoCdApplicationDegraded
+        exp_alerts:
+          - exp_labels:
+              health_status: Degraded
+              name: application-test
+              application: argocd
+              severity: critical
+            exp_annotations:
+              summary: 'Déploiement Argo CD en échec (application-test)'
+              description: "L'application GitOps application-test est à l'état Degraded."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-09-errors-alerts'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md'
+      - eval_time: 3m
+        alertname: ArgoCdApplicationDegraded
+        exp_alerts: []

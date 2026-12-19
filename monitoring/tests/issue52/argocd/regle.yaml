@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: ArgoCdApplicationDegraded
+        expr: |
+          argocd_app_info{health_status="Degraded"} == 1
+        for: 1m
+        labels:
+          severity: critical
+          application: argocd
+        annotations:
+          summary: "Déploiement Argo CD en échec ({{ $labels.name }})"
+          description: "L'application GitOps {{ $labels.name }} est à l'état Degraded."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-09-errors-alerts"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"

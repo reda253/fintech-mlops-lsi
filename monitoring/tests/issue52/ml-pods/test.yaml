@@ -1,0 +1,29 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: replicas fictifs indisponibles puis disponibles
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="ml",deployment="ml-service"}'
+        values: '1 0 0 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: MlModelNotLoaded
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: MlModelNotLoaded
+        exp_alerts:
+          - exp_labels:
+              namespace: ml
+              deployment: ml-service
+              application: ml-service
+              severity: critical
+            exp_annotations:
+              summary: 'Modèle ML non chargé (aucun pod ml-service prêt)'
+              description: "Aucun pod ml-service n'a validé sa sonde readiness (/health/ready)."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-06-ml-inference'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md'
+      - eval_time: 3m
+        alertname: MlModelNotLoaded
+        exp_alerts: []

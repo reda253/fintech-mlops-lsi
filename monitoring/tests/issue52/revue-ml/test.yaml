@@ -1,0 +1,27 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: taux revue ML fictif au dessus du seuil puis retour
+    interval: 1m
+    input_series:
+      - series: 'ml:review_rate:10m'
+        values: '0.02 0.10x10 0.02 0.02'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighMlUncertaintyReviewRate
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: HighMlUncertaintyReviewRate
+        exp_alerts:
+          - exp_labels:
+              application: ml-service
+              severity: warning
+            exp_annotations:
+              summary: 'Incertitude ML élevée -> file de revue humaine > 5 %'
+              description: 'La part des transactions incertaines ({0,1} ou vides) est de 10% sur 10 min (attendu <= 2 %). Dérive probable.'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-08-prediction-uncertainty'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/ml-uncertainty-and-coverage.md'
+      - eval_time: 12m
+        alertname: HighMlUncertaintyReviewRate
+        exp_alerts: []

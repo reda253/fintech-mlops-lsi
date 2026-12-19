@@ -1,0 +1,27 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: couverture fictive descend sous le seuil puis remonte
+    interval: 1m
+    input_series:
+      - series: 'risk:conformal_coverage:30m'
+        values: '0.9 0.8 0.8 0.8 0.8 0.8 0.8 0.95'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ConformalCoverageDrop
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ConformalCoverageDrop
+        exp_alerts:
+          - exp_labels:
+              application: risk-service
+              severity: critical
+            exp_annotations:
+              summary: 'Couverture conforme en baisse (< (1 - alpha) - 0,05)'
+              description: 'La couverture conforme mesurée (80%) est descendue sous 90 % (cible 1 - alpha = 95 %).'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-08-prediction-uncertainty'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/ml-uncertainty-and-coverage.md'
+      - eval_time: 7m
+        alertname: ConformalCoverageDrop
+        exp_alerts: []
