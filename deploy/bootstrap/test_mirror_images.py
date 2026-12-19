@@ -83,6 +83,8 @@ class PackageLockTests(unittest.TestCase):
         self.assertNotIn('go get ',script)
         self.assertIn('go mod verify',script)
         self.assertEqual(script.count('sha256sum -c -'),2)
+        self.assertIn('./cmd/docker-entrypoint',script)
+        self.assertIn('bin/docker-entrypoint /usr/local/bin/docker-entrypoint',(self.root/'dex.Dockerfile').read_text())
         self.assertIn('go test -p 1 -mod=readonly',script)
     def test_bad_origin_path_duplicate_and_go_manifest_rejected(self):
         for field,value in [('url','https://outside.invalid/file.deb'),('filename','../escape.deb'),('sha256','short')]:

@@ -67,9 +67,11 @@ previous clean scans are not current publication approval.
 
 The candidate therefore pins Go1.27.5 (Alpine3.24), ArgoCD3.6.6, x/net0.64.0
 and its minimum compatible Go modules, plus the two Ubuntu fixes. The refreshed
-Go manifests pass Trivy filesystem HIGH/CRITICAL scanning. A fresh five-tool
-rebuild and its preserved upstream tests are being validated locally; final
-runtime image results must be recorded before calling this candidate validated.
+Go manifests pass Trivy filesystem HIGH/CRITICAL scanning. The five-tool
+rebuild completed successfully. Its focused upstream suites recorded 9247 PASS
+and1031 SKIP test/subtest events, with no failures. Existing upstream skips
+are not counted as passes. Dex entrypoint adds9 passed tests after the final
+image scan exposed that additional Go binary.
 The owner workflow rebuilds/scans the exact reviewed commit again before any
 publication. PR CI runs offline guards/integrity/archive tests, never publication.
 
@@ -93,8 +95,41 @@ hostile symlink fixtures which the existing extraction filter correctly rejects.
 No unsafe extraction exception, reduced scan threshold, binary removal, UI-less
 replacement or new unvalidated build path is included here. Exploratory inputs
 remain private outside Git. The remaining fix must be validated before Reda
-dispatches publication; this PR stays Draft.
+dispatches publication. Code review/merge and publication are separate gates.
 
 Remote checkpoint: all17 PR checks passed on a113006d6d4a4e00c2aa0643976b7e7620429b74.
 This includes SonarCloud and security checks on repository inputs, not execution
 of the manual controller publication job. Local runtime scans are separate evidence.
+
+## Final integration checkpoint — 19 December2026
+
+| Candidate | Existing final validation | Remaining publication blocker |
+|---|---|---|
+| Redis8.6.4 | Offline build; Trivy HIGH/CRITICAL+secret exit0 | None found in retained scan |
+| Sealed Secrets0.41.2 | Rebuilt controller, help smoke and final Trivy exit0 | None found in retained scan |
+| Dex2.46.1 | Rebuilt dex/gomplate AND original docker-entrypoint; inherited-entrypoint version/help smoke; final Trivy exit0 | None found in retained scan |
+| ArgoCD3.6.6 | Offline build and client smoke exit0; final Trivy exit1 |16 HIGH findings across argocd, Helm and Pebble |
+
+The16 findings cover CVE-2026-97044, -97047, -97048, -97049, -97050 and
+-97053. argocd/Helm still embed x/net0.62.0 (fixed in0.64.0); Pebble embeds
+Go1.27.3 and Helm Go1.27.4 (fixed in1.27.5). The updated Ubuntu shadow/libc
+packages and rebuilt git-lfs/Kustomize no longer appear in that final finding
+list. All retained final image scans report zero secrets. Dex's earlier six
+stdlib findings in its inherited entrypoint are resolved in candidate-v3.
+
+Evidence is preserved privately under output/p4-mirror-20261218/:
+candidate-validation.json, dex-v3-result.json, dex-v3-scan.json, the existing
+Redis/sealed scan reports, entrypoint-v3/ and their build/functional logs.
+These are local validation results; no GHCR manifest digest, remote pull or
+post-publication scan is claimed. The downloaded Node image and exploratory
+inputs are preserved; no UI rebuild or further dependency upgrade is started.
+
+Code can move to Ready for review after its exact HEAD passes normal CI and
+required reviews. The main-only owner dispatch defaults to false and all four
+strict pre-scans precede any push, so merging this guarded implementation
+does not publish images or deploy resources. Argo's remaining findings block
+publication of ALL four images, not integration of disabled code. Reda must
+not dispatch a known-failing full rebuild; further corrective rebuilds require
+the user's separate authorization. Shared adoption, private-pull bootstrap and
+capacity/chaos campaigns remain separate authorized operations. No shared
+experiment is required solely to merge code whose activation gates stay closed.

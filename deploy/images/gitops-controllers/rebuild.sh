@@ -29,7 +29,7 @@ for component in "$@"; do
     dex)
       # Match the upstream image: SQLite support requires CGO.
       export CGO_ENABLED=1
-      set -- ./server ./storage/memory ./storage/sql
+      set -- ./server ./storage/memory ./storage/sql ./cmd/docker-entrypoint
       target='./cmd/dex'; binary='dex'; flags='-s -w -X main.version=v2.46.1+fintech.security.1 -extldflags=-static'
       ;;
     gomplate)
@@ -51,6 +51,11 @@ for component in "$@"; do
     go build -p 1 -mod=readonly -trimpath -gcflags 'github.com/aws/aws-sdk-go-v2/service/ec2=-l' -ldflags "$flags" -o "/work/context/bin/$binary" "$target"
   else
     go build -p 1 -mod=readonly -trimpath -ldflags "$flags" -o "/work/context/bin/$binary" "$target"
+  fi
+  if [ "$component" = dex ]; then
+    CGO_ENABLED=0 go build -p 1 -mod=readonly -trimpath -ldflags '-s -w' -o /work/context/bin/docker-entrypoint ./cmd/docker-entrypoint
+    go version -m /work/context/bin/docker-entrypoint > /work/metadata-dex-entrypoint.txt
+    sha256sum /work/context/bin/docker-entrypoint > /work/sha256-dex-entrypoint.txt
   fi
   printf '%s\n' "$manifests" | sha256sum -c -
   go version -m "/work/context/bin/$binary" > "/work/metadata-$component.txt"
