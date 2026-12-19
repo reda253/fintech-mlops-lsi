@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main ]
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   repo-checks:
     name: Repository checks
@@ -17,8 +21,30 @@ jobs:
       - name: Test restricted deploy bot write guard
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_ci_bot_write_test.py
 
+      - name: Test P4 failure detection, dispatch and PostSync contracts
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_deployment_failure.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_failure_watch.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_e2e.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_git_rollback.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_rollback_policy.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_ml_rollout_config.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_p4_manifest_wiring.py
+
+      - name: Test HA rollout evidence and fail-closed network probes
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_ha_validation.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_ha_observe.py
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_network_lab.py
+
       - name: Test Transaction smoke checks and CI isolation guard
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_transaction_smoke_test.py
+
+      - name: Test bounded Maven download retries
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_docker_build_retry.py
+
+      - name: Test Docker Hub authentication boundaries and wiring
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_dockerhub_auth.py
 
       - name: Test Java image verification rules
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_verify_java_image.py
@@ -34,6 +60,12 @@ jobs:
 
       - name: Test release ownership, source pins and guarded bootstrap
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_kubernetes_release.py
+
+      - name: Test controller publication approval, evidence and redaction guards
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p 'test_controller_*.py'
+
+      - name: Test offline campaign evidence review
+        run: python3 -B -m unittest discover -s load-tests/tests -p test_campaign_review.py
 
       - name: Test registry publication identity and complete digest inventory
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_registry_release.py
@@ -59,7 +91,10 @@ jobs:
       - name: Test isolated restore readiness probe
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_postgres_restore_probe.py
 
-
+      - name: Test controller mirror publication boundaries and frozen input integrity
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_mirror_images.py
+          python3 -B -m unittest discover -s deploy/images/gitops-controllers -p test_prepare_sources.py
 
       - name: Check repository structure
         run: |
@@ -132,6 +167,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Build gateway image and run Maven tests
         run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/api-gateway/Dockerfile -t "fintech-api-gateway:$IMAGE_TAG" services
 
@@ -159,6 +200,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Build transaction image and run Maven tests
         run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/transaction-service/Dockerfile -t "fintech-transaction-service:$IMAGE_TAG" services
@@ -210,6 +257,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Build frontend with lint, tests and TypeScript compilation
         run: docker build -t "fintech-frontend:$IMAGE_TAG" frontend
       - name: Scan frontend image for critical vulnerabilities
@@ -275,6 +328,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Build non-root PostgreSQL image
         if: matrix.label == 'PostgreSQL'
         env:
@@ -324,6 +383,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Build Java image and run Maven tests
         run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f "services/$SERVICE_MODULE/Dockerfile" -t "fintech-$SERVICE_MODULE:$IMAGE_TAG" services
 
@@ -367,6 +432,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
       - name: Build Python image
         run: docker build -t "$IMAGE_NAME:$IMAGE_TAG" "$BUILD_CONTEXT"
 
@@ -393,6 +464,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Authenticate Docker Hub pulls (read-only)
+        uses: ./.github/actions/setup-dockerhub
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
       - name: Build customer image and run Maven tests
         run: python3 -B deploy/bootstrap/docker_build_retry.py -- docker build -f services/customer-service/Dockerfile -t "fintech-customer-service:$IMAGE_TAG" services

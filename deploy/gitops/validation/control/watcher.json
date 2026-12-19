@@ -1,0 +1,220 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "name": "p4-failure-watch",
+        "namespace": "argocd"
+      }
+    },
+    {
+      "apiVersion": "coordination.k8s.io/v1",
+      "kind": "Lease",
+      "metadata": {
+        "name": "p4-failure-dispatch",
+        "namespace": "argocd"
+      },
+      "spec": {
+        "leaseDurationSeconds": 300
+      }
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "p4-failure-watch",
+        "namespace": "argocd"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "argoproj.io"
+          ],
+          "resources": [
+            "applications"
+          ],
+          "resourceNames": [
+            "fintech-team"
+          ],
+          "verbs": [
+            "get"
+          ]
+        },
+        {
+          "apiGroups": [
+            "coordination.k8s.io"
+          ],
+          "resources": [
+            "leases"
+          ],
+          "resourceNames": [
+            "p4-failure-dispatch"
+          ],
+          "verbs": [
+            "get",
+            "update"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "p4-failure-watch",
+        "namespace": "argocd"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "p4-failure-watch"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "p4-failure-watch",
+          "namespace": "argocd"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "p4-failure-watch",
+        "namespace": "fintech"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "apps"
+          ],
+          "resources": [
+            "deployments"
+          ],
+          "resourceNames": [
+            "api-gateway",
+            "auth-service",
+            "customer-service",
+            "transaction-service",
+            "risk-service",
+            "notification-service",
+            "audit-service",
+            "frontend"
+          ],
+          "verbs": [
+            "get"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "p4-failure-watch",
+        "namespace": "fintech"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "p4-failure-watch"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "p4-failure-watch",
+          "namespace": "argocd"
+        }
+      ]
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "CronJob",
+      "metadata": {
+        "name": "p4-failure-watch",
+        "namespace": "argocd"
+      },
+      "spec": {
+        "schedule": "* * * * *",
+        "suspend": true,
+        "concurrencyPolicy": "Forbid",
+        "successfulJobsHistoryLimit": 1,
+        "failedJobsHistoryLimit": 3,
+        "jobTemplate": {
+          "spec": {
+            "activeDeadlineSeconds": 50,
+            "backoffLimit": 0,
+            "template": {
+              "spec": {
+                "serviceAccountName": "p4-failure-watch",
+                "restartPolicy": "Never",
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "runAsUser": 10001,
+                  "runAsGroup": 10001,
+                  "seccompProfile": {
+                    "type": "RuntimeDefault"
+                  }
+                },
+                "containers": [
+                  {
+                    "name": "watch",
+                    "image": "fintech-p4-validation:REPLACE_WITH_COMMIT_SHA",
+                    "command": [
+                      "python",
+                      "failure_watch.py"
+                    ],
+                    "securityContext": {
+                      "allowPrivilegeEscalation": false,
+                      "readOnlyRootFilesystem": true,
+                      "capabilities": {
+                        "drop": [
+                          "ALL"
+                        ]
+                      }
+                    },
+                    "resources": {
+                      "requests": {
+                        "cpu": "25m",
+                        "memory": "24Mi"
+                      },
+                      "limits": {
+                        "cpu": "100m",
+                        "memory": "64Mi"
+                      }
+                    },
+                    "env": [
+                      {
+                        "name": "DISPATCH_ENABLED",
+                        "value": "false"
+                      }
+                    ],
+                    "volumeMounts": [
+                      {
+                        "name": "credentials",
+                        "mountPath": "/credentials",
+                        "readOnly": true
+                      }
+                    ]
+                  }
+                ],
+                "volumes": [
+                  {
+                    "name": "credentials",
+                    "secret": {
+                      "secretName": "p4-failure-dispatch-token"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
