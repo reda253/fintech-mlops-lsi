@@ -46,12 +46,17 @@ paths:
     get:
       tags: [internal]
       summary: Production labels for the ML pipeline (section 5.9)
+      description: |
+        Ordered by `labelledAt`, oldest first. A label received before its assessment only appears once
+        matched. A transaction has up to two labels, one per `source`: prefer `CHARGEBACK` (the truth)
+        over `ANALYSTE` (an opinion). For incremental pulls, overlap `since` by a few seconds and drop
+        duplicates on `transNum` + `source`.
       parameters:
         - $ref: './common.yaml#/components/parameters/Page'
         - $ref: './common.yaml#/components/parameters/Size'
         - name: since
           in: query
-          description: Labels received at or after this instant
+          description: Labels with `labelledAt` at or after this instant
           schema: { type: string, format: date-time }
       responses:
         '200':
@@ -59,6 +64,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LabelPage' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
   /api/v1/risk/assessments/{transactionId}:
     get:
       tags: [assessment]
@@ -163,9 +169,15 @@ paths:
       tags: [feedback]
       summary: Delayed true label, simulated chargeback (SIMULATEUR, decision D19)
       description: |
-        Idempotent on `transNum`. Matched with the stored assessment and counted in
-        `risk_feedback_total{decision,truth}` and `risk_conformal_covered_total{truth}`.
-        If the assessment does not exist yet, the label is stored and matched later.
+        Idempotent on `transNum`: the first label wins, a replay is accepted and ignored.
+        The label is stored, then matched with the assessment within seconds (later if the
+        assessment does not exist yet) and counted in:
+        - `risk_feedback_total{decision,truth}`
+        - `risk_conformal_evaluated_total{truth}`: decisions that have a prediction set
+        - `risk_conformal_covered_total{truth}`: those whose set contains the truth
+        - `risk_review_agreement_total{analyst_decision,truth}`: once the review is also decided
+
+        `truth` is `1` (fraud) or `0`; `analyst_decision` is `APPROUVEE` or `BLOQUEE`.
       requestBody:
         required: true
         content:
@@ -285,7 +297,7 @@ components:
       type: object
       required: [transNum, isFraud]
       properties:
-        transNum: { type: string }
+        transNum: { type: string, minLength: 1, maxLength: 64 }
         isFraud: { type: boolean, description: Sparkov `is_fraud` }
         reportedAt: { type: string, format: date-time }
     Label:
@@ -304,7 +316,10 @@ components:
         source:
           type: string
           enum: [CHARGEBACK, ANALYSTE]
-        labelledAt: { type: string, format: date-time }
+        labelledAt:
+          type: string
+          format: date-time
+          description: When the label was matched (CHARGEBACK) or the review closed (ANALYSTE)
     LabelPage:
       type: object
       required: [content, page]

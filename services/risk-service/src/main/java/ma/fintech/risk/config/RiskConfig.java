@@ -14,10 +14,11 @@ public class RiskConfig {
     private static final String REVIEWS = "/api/v1/risk/reviews";
     private static final String REVIEW = "/api/v1/risk/reviews/*";
     private static final String REVIEW_DECISION = "/api/v1/risk/reviews/*/decision";
+    private static final String FEEDBACK = "/api/v1/risk/feedback";
 
     /**
      * Role matrix (contracts/gateway-routes.md): assessments = ADMIN, ANALYSTE; reviews read and decide =
-     * ANALYSTE. {@code /internal/**} accepts any valid token and is restricted by NetworkPolicy (D33, D34).
+     * ANALYSTE; feedback = SIMULATEUR. {@code /internal/**} accepts any valid token and is restricted by NetworkPolicy (D33, D34).
      */
     @Bean
     AuthorizationRules riskRules() {
@@ -26,6 +27,8 @@ public class RiskConfig {
                 .requestMatchers(ASSESSMENTS).denyAll()
                 .requestMatchers(HttpMethod.GET, REVIEWS, REVIEW).hasRole("ANALYSTE")
                 .requestMatchers(HttpMethod.POST, REVIEW_DECISION).hasRole("ANALYSTE")
-                .requestMatchers(REVIEWS + "/**").denyAll();
+                .requestMatchers(REVIEWS + "/**").denyAll()
+                .requestMatchers(HttpMethod.POST, FEEDBACK).hasRole("SIMULATEUR")
+                .requestMatchers(FEEDBACK + "/**").denyAll();
     }
 }
