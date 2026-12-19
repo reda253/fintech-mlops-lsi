@@ -1,0 +1,57 @@
+name: Authenticate read-only Docker Hub pulls
+description: Isolate runner credentials and authenticate trusted runs without exposing secrets to external PRs.
+inputs:
+  username:
+    description: Repository variable DOCKERHUB_USERNAME, an authorized CI account.
+    required: false
+  token:
+    description: Repository secret DOCKERHUB_READ_TOKEN, a read-only Docker Hub PAT.
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Validate trust boundary and isolate registry configuration
+      id: policy
+      shell: bash
+      env:
+        HUB_USERNAME: ${{ inputs.username }}
+        HUB_TOKEN: ${{ inputs.token }}
+        EVENT_NAME: ${{ github.event_name }}
+        HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        REPOSITORY: ${{ github.repository }}
+        ACTOR: ${{ github.actor }}
+      run: |
+        case "$EVENT_NAME" in
+          push|pull_request|workflow_dispatch) ;;
+          *) echo '::error::Unsupported event for Docker Hub credential use.'; exit 1 ;;
+        esac
+        if [[ -n "${DOCKER_AUTH_CONFIG:-}" ]]; then
+          echo '::error::Unexpected DOCKER_AUTH_CONFIG override; review the runner configuration without printing it.'
+          exit 1
+        fi
+        authenticate=true
+        if [[ "$EVENT_NAME" == pull_request && ( "$HEAD_REPOSITORY" != "$REPOSITORY" || "$ACTOR" == 'dependabot[bot]' ) ]]; then
+          if [[ -n "$HUB_TOKEN" ]]; then
+            echo '::error::Docker Hub tokens must not be supplied to fork or Dependabot PRs.'
+            exit 1
+          fi
+          authenticate=false
+          echo '::notice::External PR: public anonymous pulls only; all tests and security gates remain enabled.'
+        elif [[ -z "$HUB_USERNAME" || -z "$HUB_TOKEN" ]]; then
+          echo '::error::Owner setup required: Actions variable DOCKERHUB_USERNAME and secret DOCKERHUB_READ_TOKEN (Read-only PAT). No anonymous fallback or login retry on trusted runs.'
+          exit 1
+        fi
+        umask 077
+        private_dir=$(mktemp -d "${RUNNER_TEMP:?}/dockerhub-config.XXXXXX")
+        chmod 700 "$private_dir"
+        printf '%s\n' '{"auths":{}}' > "$private_dir/config.json"
+        printf 'DOCKER_CONFIG=%s\n' "$private_dir" >> "$GITHUB_ENV"
+        printf 'authenticate=%s\n' "$authenticate" >> "$GITHUB_OUTPUT"
+    - name: Log in using the owner-provided read-only PAT
+      if: steps.policy.outputs.authenticate == 'true'
+      uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+      with:
+        registry: docker.io
+        username: ${{ inputs.username }}
+        password: ${{ inputs.token }}
+        logout: true
