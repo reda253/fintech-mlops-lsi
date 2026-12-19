@@ -1,0 +1,40 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "fintech-monitoring",
+    "namespace": "argocd"
+  },
+  "spec": {
+    "project": "fintech-monitoring",
+    "sources": [
+      {
+        "repoURL": "https://prometheus-community.github.io/helm-charts",
+        "chart": "kube-prometheus-stack",
+        "targetRevision": "94.5.0",
+        "helm": {
+          "releaseName": "prometheus",
+          "valueFiles": [
+            "$values/monitoring/k8s/kube-prometheus-stack-values.yaml",
+            "$values/deploy/monitoring/light-values.yaml"
+          ]
+        }
+      },
+      {
+        "repoURL": "https://github.com/reda253/fintech-mlops-lsi.git",
+        "targetRevision": "main",
+        "ref": "values"
+      }
+    ],
+    "destination": {
+      "server": "https://kubernetes.default.svc",
+      "namespace": "monitoring"
+    },
+    "syncPolicy": {
+      "syncOptions": [
+        "Prune=false",
+        "FailOnSharedResource=true"
+      ]
+    }
+  }
+}
