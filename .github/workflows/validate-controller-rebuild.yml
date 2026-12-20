@@ -41,7 +41,7 @@ jobs:
           echo "5c6cc5d6f5ceb096106c593680ef0b99c49e70a0186bc8cd6f8c8ea868025d5e  $RUNNER_TEMP/argocd-install.yaml" | sha256sum -c -
           kubectl --context kind-controller-ui-ci create namespace argocd
           kubectl --context kind-controller-ui-ci -n argocd apply --server-side -f "$RUNNER_TEMP/argocd-install.yaml" > controller-evidence/ui-install.log
-          kubectl --context kind-controller-ui-ci -n argocd set image deployment/argocd-server argocd-server=argocd-validation:local
+          kubectl --context kind-controller-ui-ci -n argocd patch deployment argocd-server --type strategic -p '{"spec":{"template":{"spec":{"containers":[{"name":"argocd-server","image":"argocd-validation:local","imagePullPolicy":"IfNotPresent"}]}}}}'
           kubectl --context kind-controller-ui-ci -n argocd rollout status deployment/argocd-server --timeout=300s
           kubectl --context kind-controller-ui-ci -n argocd port-forward service/argocd-server 18080:443 > controller-evidence/ui-portforward.log 2>&1 &
           forward_pid=$!
