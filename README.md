@@ -281,23 +281,19 @@ manifests are in [`deploy/k8s/apps`](deploy/k8s/apps), data resources in
 [`deploy/k8s/ml-service`](deploy/k8s/ml-service). PostgreSQL/RabbitMQ PVCs must
 survive upgrades; schema changes are not undone by reverting an image.
 
-The P4 implementation is under review in **[PR #152](https://github.com/reda253/fintech-mlops-lsi/pull/152)**.
-Prepared manifests and successful laboratory tests do not establish shared
-deployment. On 13 December, the shared cluster had three Ready nodes, eight
-available application Deployments and the original Bound data PVCs. Its images
-were older than the candidate release; Argo CD/Sealed Secrets adoption was not
-performed. Both GitOps laboratories are stopped, with containers/data retained.
-These observations concern `kind-fintech`; they do not revalidate the separate
-ML-serving evidence in section 3.8.
-See the [16 December delivery evidence and acceptance review](docs/p4-delivery-validation-20261216.md).
-On validated HEAD `2e88a6e`, 23 remote checks passed with two protected dispatch
-jobs skipped. The isolated two-worker rollout, paired NetworkPolicy probes
-and worker recovery passed; these are synthetic infrastructure mechanics,
-not shared business HA or completed capacity/chaos campaigns.
+P4 was merged in [PR #152](https://github.com/reda253/fintech-mlops-lsi/pull/152)
+at `17ed300`. The PR passed 23 checks with two dispatch-only jobs skipped.
+The merged commit passed 18 checks, including SonarCloud, Trivy and Gitleaks.
+On 19 December 2026, the shared cluster had three Ready nodes, eight available
+business Deployments and two Bound data PVCs. The business images still used
+`e9a57d9`. Argo CD and ML-service were absent from this cluster, and the
+`fintech` namespace had no HPA, PDB or NetworkPolicy. The isolated two-worker
+rollout, paired NetworkPolicy probes and worker recovery passed in PR CI.
+See [P4 delivery and T8/T9/T11 evidence](docs/p4-final-delivery.md).
 
 | Scope | Implemented/prepared | Still unverified or blocked |
 |---|---|---|
-| [#40](https://github.com/reda253/fintech-mlops-lsi/issues/40): GitOps/CD | App-of-apps, Sealed Secrets lab validation, owner-gated controller publication workflow | Reda approval/configuration, published/scanned controller digests, current app release, shared secrets/backups and authorized adoption/demo |
+| [#40](https://github.com/reda253/fintech-mlops-lsi/issues/40): GitOps/CD | App-of-apps, Sealed Secrets lab validation, owner-gated controller publication workflow | Resolve the Argo runtime scan findings, publish and verify all four controller digests, then validate shared adoption and automatic sync |
 | [#41](https://github.com/reda253/fintech-mlops-lsi/issues/41): HA/network | Metrics Server observed; synthetic CPU70 HPA/PDB and isolated two-worker spread, rollout, enforcing-CNI allow/deny and recovery validated | Actual adopted workload behavior, full production connectivity matrix, specification discrepancy review and team demonstration |
 | [#42](https://github.com/reda253/fintech-mlops-lsi/issues/42): rollback | Failed-rollout watcher, PostSync E2E, exact-revision/deduplication guards and protected revert-PR preparation | Administrator activation and real protected GitHub recovery; human merge latency remains part of recovery |
 | [#43](https://github.com/reda253/fintech-mlops-lsi/issues/43) / [#44](https://github.com/reda253/fintech-mlops-lsi/issues/44): experiments | k6 open-arrival profiles, calibration, bounded C1-C9 plans, evidence collection and triplicate report tool | Measured C_min/C_max, second generator, P5 endpoints, actual main/C1-C9 runs x3, hypothesis review and videos |
@@ -317,13 +313,13 @@ use `kubectl rollout undo`. Required reviews, CI and protected-environment gates
 remain active. This is automatic PR preparation, not unattended recovery; see
 the [D24 validation boundaries](docs/p4-d24-validation-report.md).
 
-CI runs unit/integration builds, SonarCloud, Trivy and Gitleaks. The previously
-validated P4 HEAD `c5ea686` passed 22 checks with two dispatch-only skips; newer
-results must be checked on the actual [PR HEAD](https://github.com/reda253/fintech-mlops-lsi/pull/152/checks).
-The manual controller publisher uses an ephemeral `GITHUB_TOKEN`, Reda-only
-approval, pinned actions, blocking pre/post scans and digest verification. It is
-not activated or executed. Never share tokens or commit dumps, raw card data,
-plaintext Secrets, private keys or experiment credentials.
+The [controller mirror](docs/ghcr-controller-mirror.md) uses the repository
+`GITHUB_TOKEN`, pinned inputs and blocking scans before publication and after
+pulling each published digest. All four candidates must clear the preflight
+before the first push. The retained Argo candidate still reports 16 HIGH
+findings across three embedded binaries. The
+[private pull bootstrap](docs/ghcr-controller-bootstrap.md) covers the separate
+read-only credential in the controller namespaces.
 
 ### 4.3 Validation and operating runbooks
 
