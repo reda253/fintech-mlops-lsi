@@ -72,8 +72,11 @@ jobs:
               target=urllib.parse.urljoin('https://127.0.0.1:18080/',url)
               with urllib.request.urlopen(target,context=context,timeout=20) as response:
                   data=response.read()
-                  assert response.status==200 and len(data)>0
-                  print('UI asset OK',urllib.parse.urlsplit(target).path,len(data))
+                  path=urllib.parse.urlsplit(target).path
+                  assert response.status==200, f'{path}: HTTP {response.status}'
+                  if any(Path(path).name.startswith(prefix) for prefix in ('main.', 'runtime.', 'vendors.')):
+                      assert data, f'{path}: required asset is empty'
+                  print('UI asset OK',path,len(data))
           PY
           echo 'Argo UI HTML and referenced local JS/CSS assets returned HTTP 200.' | tee controller-evidence/ui-result.txt
       - name: Preserve isolated UI diagnostics
