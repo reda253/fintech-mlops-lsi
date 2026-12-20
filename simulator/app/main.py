@@ -35,7 +35,10 @@ def run_simulation(
 ) -> dict[str, Any]:
     """Run chronological transaction playback and schedule delayed chargebacks."""
     if not data_path.is_file():
-        logger.error("Data file not found at %s", data_path)
+        logger.error(
+            "Data file not found at %s (the dataset is not committed; pass --data-path)",
+            data_path,
+        )
         sys.exit(1)
 
     transactions = load_and_sort_transactions(data_path, limit=limit)

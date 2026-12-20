@@ -22,9 +22,11 @@ chargebacks (**Decision D19**, §5.9).
    `risk_conformal_evaluated_total{truth}`, `risk_conformal_covered_total{truth}` and
    `risk_review_agreement_total{analyst_decision,truth}`.
 
-Replaying traffic is **not** an evaluation: the default data path is the development file
-`ml/data/raw/fraudTrain.csv`. Do not use the frozen final test set (`fraudTest.csv`) for demo or
-load traffic — it belongs to the single D48 evaluation program.
+Replaying traffic is **not** an evaluation. The dataset is **not committed** to the repository:
+the default path `ml/data/raw/fraudTrain.csv` only resolves if you put a development file there
+(or set `DATA_PATH`); otherwise always pass `--data-path /path/to/fraudTrain.csv`. Do not use the
+frozen final test set (`fraudTest.csv`) for demo or load traffic — it belongs to the single D48
+evaluation program.
 
 ---
 
@@ -33,8 +35,9 @@ load traffic — it belongs to the single D48 evaluation program.
 ### Local CLI (dry run, no HTTP call)
 
 ```bash
-# From the repository root, in a virtual environment with simulator/requirements.txt installed:
-python -m simulator.app.main --data-path ml/data/raw/fraudTrain.csv --dry-run --limit 50
+# From the repository root, in a virtual environment with simulator/requirements.txt installed.
+# Pass the actual path to your development CSV (the dataset is not part of the repo):
+python -m simulator.app.main --data-path /path/to/fraudTrain.csv --dry-run --limit 50
 ```
 
 ### Live mode (gateway required)
@@ -43,9 +46,12 @@ The gateway must be reachable and the SIMULATEUR account provisioned (D47):
 
 ```bash
 python -m simulator.app.main \
-  --data-path ml/data/raw/fraudTrain.csv \
+  --data-path /path/to/fraudTrain.csv \
   --tps 5 --limit 20 --feedback-delay 30 --no-dry-run
 ```
+
+For a quick demo, slice a few rows first:
+`head -n 6 /path/to/fraudTrain.csv > /tmp/fraudTrain-5.csv`.
 
 Each transaction is posted to `POST /api/v1/transactions`; accepted transactions (`200` duplicate,
 `201` decided, `202` `EN_ATTENTE`) get a scheduled chargeback. After the last transaction the
@@ -60,7 +66,7 @@ below to go live.
 
 | Flag | Default | Description |
 |---|---|---|
-| `--data-path` | `ml/data/raw/fraudTrain.csv` | Sparkov CSV file (`--data-path` is required for another file) |
+| `--data-path` | `ml/data/raw/fraudTrain.csv` | Sparkov CSV file; the dataset is not committed, so pass your local path |
 | `--tps` | `10.0` | Target transactions per second |
 | `--feedback-delay` | `120.0` | Delay in seconds before sending the simulated chargeback |
 | `--[no-]dry-run` | dry run enabled | `--no-dry-run` enables live HTTP submission |
