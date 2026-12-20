@@ -11,7 +11,9 @@ class SimulatorSettings(BaseSettings):
     gateway_url: str = "http://localhost:8080"
     auth_username: str = "simulator"
     auth_password: str = "simulator"
-    data_path: str = "ml/data/raw/fraudTest.csv"
+    # Development file by default: replaying traffic is not a model evaluation,
+    # and the frozen final test set (fraudTest.csv) must not be confused with it.
+    data_path: str = "ml/data/raw/fraudTrain.csv"
     tps: float = 10.0
     feedback_delay_seconds: float = 120.0
     dry_run: bool = True
