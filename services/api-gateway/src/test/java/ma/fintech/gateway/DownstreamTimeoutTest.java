@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A service slower than the gateway's response timeout gets a 503 Problem Details (§3.6).
- * The timeout is lowered from 3 s to 500 ms here so the test stays fast; the behaviour is the same.
+ * This uses the production timeout (3 s). A shorter one fails on slow machines, because the first
+ * request after startup also pays for class loading.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.cloud.gateway.server.webflux.httpclient.response-timeout=500ms")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DownstreamTimeoutTest {
 
     private static final FakeDownstream SLOW_AUTH = new FakeDownstream("{}");
@@ -51,7 +51,7 @@ class DownstreamTimeoutTest {
 
     @Test
     void slowServiceGives503ProblemDetails() throws Exception {
-        SLOW_AUTH.delay(Duration.ofMillis(1500));
+        SLOW_AUTH.delay(Duration.ofSeconds(5));
 
         HttpResponse<String> response = login();
 
