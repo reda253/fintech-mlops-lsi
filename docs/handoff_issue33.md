@@ -24,13 +24,15 @@ deployment/ml-service` est obligatoire et `ml_model_info` est la preuve.
 
 ## 2. Ce qui reste à faire (hors périmètre P3 seul)
 
-- **Migration MLflow 3.18 (D58)** : le cluster tourne encore
-  `ghcr.io/mlflow/mlflow:v3.17.2-full` sans `startupProbe`. Les manifestes de
-  `main` (`deploy/k8s/ml/deployment.yaml`) portent déjà `v3.18.0-full` + sonde.
-  Sauvegarde et script prêts dans `~/mlflow-migration-20261220/` (dump schéma
-  `mlflow`, archive PVC, manifeste 3.17 de retour arrière, `SHA256SUMS`,
-  `migrate.sh`); migration Alembic à sens unique
-  `dc11669786a5` → `f4a9b2c7d1e6`, à exécuter dans la fenêtre convenue.
+- **Migration MLflow 3.18 (D58) : exécutée le 20 décembre 2026.**
+  `ghcr.io/mlflow/mlflow:v3.18.0-full` + `startupProbe` déployés sur le cluster
+  kind (apply `20:17:31Z`, Ready `20:18:44Z`, démarrage 73 s, Alembic
+  `dc11669786a5` → `f4a9b2c7d1e6`, comptes SQL, alias et 170 fichiers
+  d'artefacts inchangés). Sauvegarde et preuves dans
+  `~/mlflow-migration-20261220/` (dump schéma `mlflow`, archive PVC, manifeste
+  3.17 de retour arrière, `SHA256SUMS`, journaux de vérification). Retour
+  arrière = restauration du dump + réapplication du manifeste 3.17.2 (pas de
+  downgrade Alembic).
 - **Promotion v4** : conditionnée à l'acceptation écrite de D52 (P1/P2) et à une
   URI épinglée `models:/fraud-detector/4` ; le rollback de production n'a jamais
   été exercé sur `fraud-detector`.

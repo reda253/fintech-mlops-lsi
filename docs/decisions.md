@@ -361,3 +361,22 @@ This implementation clarification remains subject to the team/CODEOWNER review
 of PR152; it does not authorize environment settings, production activation,
 shared deployment or an exception to D20/D52. Rollback stays disabled until an
 administrator approves and configures all fail-closed activation prerequisites.
+
+## Exécution de D58 — migration MLflow 3.18.0 (20 décembre 2026)
+
+Fenêtre exécutée sur le cluster kind `fintech` le 20 décembre 2026 après
+sauvegarde fraîche (`pg_dump -n mlflow`, archive du PVC `mlflow-artifacts`,
+manifeste 3.17.2 de retour arrière, `SHA256SUMS` dans
+`~/mlflow-migration-20261220/`). L'image `ghcr.io/mlflow/mlflow:v3.18.0-full`
+et le `startupProbe` ont été appliqués en un seul rollout `Recreate`
+(`kubectl apply -k deploy/k8s/ml`, 20:17:31Z → Ready 20:18:44Z, **73 s**).
+Alembic `dc11669786a5` → `f4a9b2c7d1e6` ; comptes SQL inchangés (6 expériences,
+32 runs, 313 métriques, 77 paramètres, 433 tags, 2 modèles, 6 versions, 79 tags
+de version), registre identique (alias `champion=1`, `challenger=3`), 170
+fichiers d'artefacts, `/health` 200 et endpoints `ml-service` inchangés
+(`fraud-detector` version 1, `/performance` `ready`, `/viz/pca` 200,
+`ml_model_info{version="1"} 1.0`). Le schéma n'a pas de downgrade : le retour
+arrière est la restauration du dump et le retour à l'image 3.17.2. Preuves :
+`~/mlflow-migration-20261220/` (`migrate-run.log`, `startup.log`,
+`sql-after.txt`, `registry-after.json`). Responsable : P3 (Omar), avec P4 pour
+la fenêtre et le redéploiement.
