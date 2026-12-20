@@ -2,12 +2,13 @@ import { Link } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
 import type { AuthUser } from '@/types/auth';
 import styles from './ProfileDetails.module.css';
+import luxe from './PagesLuxe.module.css';
 
 type Props = {user:AuthUser | null; authMode:string};
 export function ProfileDetails({user,authMode}:Props) {
  const role=user?.role;
  const links = role==='ADMIN' ? [{to:PATHS.users,label:'Utilisateurs'}, {to:PATHS.audit,label:'Audit'}, {to:PATHS.monitoring,label:'Monitoring'}] : role==='ANALYSTE' ? [{to:PATHS.reviews,label:'Smart Review'}, {to:PATHS.investigation,label:'Investigation'}, {to:PATHS.transactions,label:'Transactions'}] : [];
- return <main className={styles.page}>
+ return <main className={`${styles.page} ${luxe.sharedBackground} ${luxe.profile}`}>
   <header><h1>Profil</h1><p>Informations de votre session et accès à votre espace.</p></header>
   {authMode==='demo' && <div className={styles.notice} role="note">Mode démonstration : cette session utilise un compte de démonstration.</div>}
   <div className={styles.layout}>
