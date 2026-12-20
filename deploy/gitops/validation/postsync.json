@@ -6,7 +6,8 @@
     "namespace": "fintech",
     "annotations": {
       "argocd.argoproj.io/hook": "PostSync",
-      "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation"
+      "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation",
+      "fintech.lsi/image-scope": "Isolated validation only; reviewed GHCR digest and pull policy required before shared adoption"
     }
   },
   "spec": {
@@ -32,7 +33,7 @@
         "containers": [
           {
             "name": "e2e",
-            "image": "fintech-p4-validation:REPLACE_WITH_COMMIT_SHA",
+            "image": "fintech-p4-validation:sha256-eb5eb3b2383e4a21399710c8c8d308ac85a5d7f89c2e7d6c5897cda4b0ece31f",
             "resources": {
               "requests": {
                 "cpu": "50m",
@@ -99,7 +100,8 @@
                 "mountPath": "/trust",
                 "readOnly": true
               }
-            ]
+            ],
+            "imagePullPolicy": "Never"
           }
         ],
         "volumes": [

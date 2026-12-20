@@ -7,6 +7,14 @@ mkdir -p "$WORK" "$EVIDENCE" "$WORK/bin"
 exec > >(tee "$EVIDENCE/build.log") 2>&1
 trap 'echo "Build failed at line $LINENO"' ERR
 
+python3 - <<'VERIFY'
+import hashlib,json
+from pathlib import Path
+root=Path('deploy/images/gitops-controllers/validation')
+for name, expected in json.loads((root/'inputs.json').read_text())['modules'].items():
+    if hashlib.sha256((root/name).read_bytes()).hexdigest()!=expected:
+        raise SystemExit('Controller dependency lock mismatch: '+name)
+VERIFY
 memory_kib=$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)
 cpu=$(nproc)
 disk_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')
@@ -63,16 +71,7 @@ builder=$(python3 -c "import json;print('mirror.gcr.io/library/'+json.load(open(
 docker run --memory 1800m --memory-swap 1800m --cpus 1   --mount "type=bind,source=$WORK/validated,target=/work"   -e GOTOOLCHAIN=local -e GOMEMLIMIT=512MiB -e GOMAXPROCS=1 -e GOWORK=off   "$builder" sh /work/rebuild.sh git-lfs kustomize
 sudo chown -R "$(id -u):$(id -g)" "$WORK/validated/context" "$WORK/validated/tests-git-lfs.jsonl" "$WORK/validated/tests-kustomize.jsonl"
 cp "$WORK/bin/"* "$WORK/validated/context/bin/"
-cat > "$WORK/Dockerfile" <<'EOF'
-FROM quay.io/argoproj/argocd:v3.6.6@sha256:f9e5538c04b2939ba54b4b880af4eeefd5cd8a87b4c64c8eb7bafb2e7fa057dc
-USER root
-COPY os-packages/argocd/ /tmp/os-packages/
-RUN dpkg -i /tmp/os-packages/*.deb && rm -rf /tmp/os-packages
-COPY --chmod=0755 bin/git-lfs bin/kustomize bin/argocd bin/helm /usr/local/bin/
-COPY --chmod=0755 bin/pebble /usr/bin/pebble
-USER 999
-EOF
-docker build --network none -f "$WORK/Dockerfile" -t argocd-validation:local "$WORK/validated/context"
+docker build --network none -f "$ROOT/deploy/images/gitops-controllers/argocd.Dockerfile" -t argocd-validation:local "$WORK/validated/context"
 docker image inspect argocd-validation:local > "$EVIDENCE/image.json"
 sha256sum "$WORK/bin/"* "$WORK/validated/context/bin/git-lfs" "$WORK/validated/context/bin/kustomize" > "$EVIDENCE/binaries.sha256"
 docker run --network none --entrypoint argocd argocd-validation:local version --client | tee "$EVIDENCE/argocd-version.txt"

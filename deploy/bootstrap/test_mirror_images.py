@@ -69,6 +69,19 @@ class MirrorPolicyTests(unittest.TestCase):
             if not reference.startswith('./'):self.assertRegex(reference,r'^[\w-]+/[\w-]+@[a-f0-9]{40}$')
 
 class PackageLockTests(unittest.TestCase):
+    def test_validated_argo_locks_and_publication_use_same_recipe(self):
+        root = ROOT / 'deploy/images/gitops-controllers'
+        lock = json.loads((root / 'validation/inputs.json').read_text())
+        for name, digest in lock['modules'].items():
+            self.assertEqual(digest, hashlib.sha256((root / 'validation' / name).read_bytes()).hexdigest())
+        mirror = (ROOT / '.github/workflows/mirror-images.yml').read_text()
+        self.assertIn('bash deploy/images/gitops-controllers/validation/run.sh', mirror)
+        self.assertIn('bash deploy/images/gitops-controllers/validation/test-ui.sh', mirror)
+        self.assertIn('docker tag argocd-validation:local "$image"', mirror)
+        recipe = (root / 'argocd.Dockerfile').read_text()
+        for binary in ('bin/argocd', 'bin/helm', 'bin/pebble'):
+            self.assertIn(binary, recipe)
+
     def setUp(self):
         self.root=ROOT/'deploy/images/gitops-controllers'
         self.lock=json.loads((self.root/'dependencies.lock.json').read_text())
