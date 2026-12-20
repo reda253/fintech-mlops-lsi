@@ -16,8 +16,8 @@
   "modules": {
     "argocd/go.mod": "b5e89355713e9077996229660aac4dfe949730fd83ec2957d90100b2606d4936",
     "argocd/go.sum": "62093107fff83895de0ceededbc2d7611451fd2cbb0918681f3f5545c454a151",
-    "helm/go.mod": "33bfe3308822cdb9a2aebe33077e6267d866f7f024a6dbd684065d4e28b15947",
-    "helm/go.sum": "2f3335da4ae08e12e161359cbea7e04f93c2c2208e4ac3bec8bb8a90285692c6"
+    "helm/go.mod": "2afeda9e4dcfa56f5eb0bd98eb8ca5bfaf6072fa83f38239313833b1173ee03f",
+    "helm/go.sum": "cc3fdd88350e90de1690cc791fcca422968acf2b012dc06a5a434dfc0462329a"
   },
   "node_image": "node:24.17.0@sha256:032e78d7e54e352129831743737e3a83171d9cc5b5896f411649c597ce0b11ea",
   "local_recipe_state": "staged, no build or final runtime scan",
