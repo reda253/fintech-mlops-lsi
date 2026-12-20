@@ -4,7 +4,7 @@ WORKDIR /workspace
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
-RUN npm run lint && npm test
+RUN npm run lint && npm test -- --maxWorkers=1
 
 # These settings are public and are compiled into the browser bundle.
 ARG VITE_USE_MOCKS=true
