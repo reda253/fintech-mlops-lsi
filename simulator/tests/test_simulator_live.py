@@ -7,7 +7,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from app.client import GatewayClient, GatewayClientError
 from app.main import SimulationError, build_parser, run_simulation
 

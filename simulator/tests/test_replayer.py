@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
 from app.feedback import FeedbackScheduler
 from app.replayer import load_and_sort_transactions
 
