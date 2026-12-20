@@ -1,0 +1,18 @@
+# LAB ONLY: locally loaded images; no registry publication is implied.
+# Reuse existing Helm values and chart version 10.17.1; do not install this
+# file into the shared cluster. Preserve existing credentials and hook Jobs.
+global:
+  image:
+    repository: fintech-argocd
+    tag: 3.6.4-security2
+    imagePullPolicy: Never
+dex:
+  image:
+    repository: fintech-dex
+    tag: 2.46.1-security1
+    imagePullPolicy: Never
+redis:
+  image:
+    repository: fintech-argocd-redis
+    tag: 8.6.4-security1
+    imagePullPolicy: Never

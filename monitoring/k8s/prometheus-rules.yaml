@@ -51,7 +51,11 @@ spec:
 
         - record: ml:review_rate:10m
           expr: |
-            sum(rate(ml_predictions_total{uncertainty_level="ELEVEE"}[10m]))
+            (
+              sum(rate(ml_predictions_total{prediction_set=~"01|vide"}[10m]))
+              or
+              0 * sum(rate(ml_predictions_total[10m]))
+            )
             /
             clamp_min(sum(rate(ml_predictions_total[10m])), 1e-6)
 
@@ -64,29 +68,26 @@ spec:
               )
             )
 
+        # `> 0`: without labels these ratios have no value. With clamp_min they would be 0 and
+        # ConformalCoverageDrop would fire on an idle platform.
         - record: risk:conformal_coverage:30m
           expr: |
-            sum by (class) (rate(risk_conformal_covered_total[30m]))
+            sum by (truth) (rate(risk_conformal_covered_total[30m]))
             /
-            clamp_min(sum by (class) (rate(risk_conformal_evaluated_total[30m])), 1e-6)
+            (sum by (truth) (rate(risk_conformal_evaluated_total[30m])) > 0)
 
+        # Positive = BLOQUER. A fraud sent to REVUE is not counted as caught by the model.
         - record: risk:precision:30m
           expr: |
-            sum(rate(risk_confusion_matrix_total{outcome="TP"}[30m]))
+            sum(rate(risk_feedback_total{decision="BLOQUER", truth="1"}[30m]))
             /
-            clamp_min(
-              sum(rate(risk_confusion_matrix_total{outcome=~"TP|FP"}[30m])),
-              1e-6
-            )
+            (sum(rate(risk_feedback_total{decision="BLOQUER"}[30m])) > 0)
 
         - record: risk:recall:30m
           expr: |
-            sum(rate(risk_confusion_matrix_total{outcome="TP"}[30m]))
+            sum(rate(risk_feedback_total{decision="BLOQUER", truth="1"}[30m]))
             /
-            clamp_min(
-              sum(rate(risk_confusion_matrix_total{outcome=~"TP|FN"}[30m])),
-              1e-6
-            )
+            (sum(rate(risk_feedback_total{truth="1"}[30m])) > 0)
 
     # =========================================================================
     # §8.5 — Alertes exigées par le sujet (6 alertes principales)

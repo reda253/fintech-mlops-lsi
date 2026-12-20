@@ -1,0 +1,31 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: volume fictif depasse seuil puis redescend
+    interval: 1m
+    input_series:
+      - series: 'kubelet_volume_stats_used_bytes{namespace="fintech",persistentvolumeclaim="volume-test"}'
+        values: '80 90 90 90 90 90 90 70'
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="fintech",persistentvolumeclaim="volume-test"}'
+        values: '100x7'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PersistentVolumeUsageHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: PersistentVolumeUsageHigh
+        exp_alerts:
+          - exp_labels:
+              namespace: fintech
+              persistentvolumeclaim: volume-test
+              application: volume-test
+              severity: warning
+            exp_annotations:
+              summary: 'Disque PVC > 80 % (volume-test)'
+              description: 'Le volume persistant volume-test est rempli à 90%.'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-03-kubernetes-cluster'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md'
+      - eval_time: 7m
+        alertname: PersistentVolumeUsageHigh
+        exp_alerts: []

@@ -1,0 +1,34 @@
+{
+  "apiVersion": "kustomize.config.k8s.io/v1beta1",
+  "kind": "Kustomization",
+  "resources": [
+    "../team-release",
+    "availability.json"
+  ],
+  "patches": [
+    {
+      "path": "api-gateway.json"
+    },
+    {
+      "path": "auth-service.json"
+    },
+    {
+      "path": "customer-service.json"
+    },
+    {
+      "path": "transaction-service.json"
+    },
+    {
+      "path": "risk-service.json"
+    },
+    {
+      "path": "notification-service.json"
+    },
+    {
+      "path": "audit-service.json"
+    },
+    {
+      "path": "frontend.json"
+    }
+  ]
+}

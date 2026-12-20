@@ -248,3 +248,54 @@ artifact request returns 500; the PVC is unaffected.
 The MLflow schema migration has no downgrade path: rollback means restoring
 this dump and returning to the previous image tag, not an Alembic downgrade.
 
+
+## Provenance update from Omar — 12 December 2026
+
+Source: PR152 comment 7596507842 (Omar). The following are **reported hashes**,
+not independently verified local archive integrity. The private bundle is on
+Omar's machine at `~/mlflow-rehearsal-20261205.tar.gz`; a targeted search of
+this checkout and local Downloads did not find it. No backup was downloaded,
+extracted, restored or published by this update.
+
+| File | Reported SHA-256 |
+|---|---|
+| mlflow-rehearsal-20261205.tar.gz | dc093bc26992f9c2fcff263f78765d1610616cd067410a9af549156a3ca54a72 |
+| SHA256SUMS | 93c3dec6b13a9225ea5c7bcff90e360e144dd8d75a09c5afbfa5c0e29c5ce67a |
+| mlflow-20261205.sql.gz | cf8b000d9f81c3bfd48c73776578ad7e1cde6a48ebaaadbc386ce7d489565e82 |
+| mlartifacts-20261205.tar.gz | 113510af0fc020cc8cdfdc5ee67053ccef651dc7cce5d7ec95ba21b572d8edd5 |
+| candidate_model.joblib | aa1565caf7fed3af833a5613fd76416b6489c9a9f31ee8c523d65e5d9113da33 |
+| metadata.json | 5b769922d9e50a1e991ab50e1008577f03f3b0197b4249c9145a7d6edf23b693 |
+| reference_100_synthetic.json | 12657889e784394403be0b401b2256248ea2cebb9078b08b52785e25f529c1e2 |
+| restore-check.sh | 3f5d8c8e3b4971e24137f002f22e7683da813f86fcf47cd4963ca8c066bf2053 |
+
+Reported provenance: PostgreSQL 17.11, source pod `postgres-76f444c97c-wbbcv`,
+`postgres:17-alpine`, schema-only dump as mlflow_user with --no-owner and
+--no-privileges, 65 tables at Alembic dc11669786a5, empty mlflow.secrets table;
+artifact PVC copy 3.9 MB / 170 files. This differs from the separate Windows
+shared cluster's StatefulSet pod postgres-0. Source cluster identity and full
+image digests still need to accompany acquisition. The archive reportedly
+contains no credentials; it remains private and must be treated as sensitive.
+The schema-only rehearsal does not prove restoration of service owners/ACLs
+or the complete shared database.
+
+Evidence boundaries:
+
+- December 5 restoration/migration, metadata parity and challenger loading:
+  documented success above, not rerun here.
+- Outer archive, internal SHA256SUMS and member integrity: **not independently
+  verified** until the actual bundle is accessible. Verify the outer hash,
+  inspect safe member paths, verify the manifest hash and every listed member
+  before execution; never load a model pickle merely to check a checksum.
+- Champion v1: Omar reports December 10 18:35 UTC model API/metrics showing v1
+  in real mode, with registry alias champion and exact URI models:/fraud-detector/1.
+  That proves reported serving at that observation, **not champion loading after
+  migration of the shared server to 3.18.0**.
+- November 21 rollback: documented fraud-detector-smoke v3 -> v2 parity 0.0,
+  and synthetic v1 expected difference 0.2. This is smoke-model evidence only.
+- Production fraud-detector rollback: **not exercised**. D20 requires a reviewed
+  serving-version Git change; alias movement alone cannot change loaded pods.
+
+The December 5 success remains accepted as documented rehearsal evidence;
+missing archive access is not a reason to repeat its successful tests. Before
+shared cutover, take and verify a new coordinated DB/artifact backup pair and
+explicitly authorize that rollout and any production recovery exercise.

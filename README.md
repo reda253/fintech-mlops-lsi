@@ -4,6 +4,31 @@ Real-time card-fraud risk platform: every transaction is scored by a calibrated 
 
 > Full report — sections are filled by each member before J8 (03/01/2027). Architecture reference: [`docs/specs/Architecture_Plateforme_FinTech_MLOps_1.pdf`](docs/specs/Architecture_Plateforme_FinTech_MLOps_1.pdf).
 
+> **Lecture du projet** — Cette page réunit les contributions de l’équipe : architecture, apprentissage automatique, MLOps, DevOps, frontend et observabilité. Les schémas facilitent la lecture ; les sections techniques et documents de référence font foi.
+>
+> **État et transparence** — Le frontend peut utiliser des données simulées et l’authentification de démonstration. Un écran affiché ne prouve pas à lui seul qu’un service est connecté. La disponibilité des services et des notifications dépend de l’environnement.
+
+### Vue d’ensemble du parcours
+
+![Schéma du parcours fonctionnel de la plateforme](docs/images/readme/architecture.png)
+
+*Vue fonctionnelle cible : les connexions effectivement disponibles doivent être vérifiées dans l’environnement utilisé.*
+
+### Pipelines et observabilité en un regard
+
+| Parcours | Lecture rapide | Approfondir |
+|---|---|---|
+| **ML / MLOps** | Préparer, entraîner, calibrer, évaluer et enregistrer un modèle | [Machine learning](#2-machine-learning) · [MLOps et serving](#3-mlops-and-model-serving) |
+| **CI et livraison** | Vérifier le code, construire les images et préparer la livraison | [Workflows GitHub](.github/workflows/) · [DevOps](#4-devops) |
+| **Observabilité** | Collecter métriques et logs, visualiser et évaluer les alertes | [Frontend et observabilité](#5-frontend-and-observability) · [Runbooks](monitoring/runbooks/README.md) |
+| **Preuves d’alerte** | Distinguer tests de règles fictifs et alertes observées | [Tests issue #52](monitoring/tests/issue52/README.md) · [Bilan des preuves](docs/preuves/issue52/README.md) |
+
+![Schéma du pipeline machine learning](docs/images/readme/pipeline-ml.png)
+
+![Schéma des activités CI et livraison](docs/images/readme/livraison-ci.png)
+
+*Les workflows CI possèdent chacun leurs propres déclencheurs et dépendances : le schéma est une vue d’ensemble, pas la preuve d’une chaîne unique ni d’un déploiement automatique.*
+
 ## Table of contents
 1. [Architecture microservices](#1-architecture-microservices) — P1
 2. [Machine learning, statistical validation, uncertainty](#2-machine-learning) — P2
@@ -217,9 +242,9 @@ The gate report must carry **exactly the six gates**, each explicitly `true`, pl
 
 The served version is **pinned in Git** (D20, §5.5): the promotion PR changes `MODEL_URI` from `models:/fraud-detector/<old>` to `models:/fraud-detector/<new>`, so every promotion is a reviewable diff and **rollback is `git revert` of that PR** followed by a rollout restart. Moving the `champion` alias (the step above) records the promoted version in MLflow; it does not change what is served. Either way a running pod keeps its cached model, so `kubectl -n ml rollout restart deployment/ml-service` is what actually loads the new version. The full procedure, failure modes and evidence checklist are in [`docs/model-promotion-runbook.md`](docs/model-promotion-runbook.md).
 
-### 3.7 Governance: why version 1 is still `PROVISIONAL`
+### 3.7 Governance: champion status and what is still open
 
-Passing the gates is necessary, not sufficient. `fraud-detector/1` stays provisional because two conditions are still open: the single approved final measurement (D48) and the P4/P1 sign-off.
+Two records are involved and they are not interchangeable: the **registry** says which version carries the `champion` alias, and the **written acceptance** says whether keeping it there is approved. `fraud-detector/1` carries `status=CHAMPION` and the `champion` alias; the alias was moved on 27 November without written agreement, and **D52 does not regularise it** — D52 is still a proposition, waiting for P1/P2 to accept it with the approvers' names, a date and an alert threshold. The [D48 report](docs/d48_results.md) records `registry_smoke=UNVERIFIED` and `promotion_ready=false`. An alias is evidence of what the registry serves, never evidence of an approval.
 
 | Decision | Effect |
 |---|---|
@@ -228,19 +253,200 @@ Passing the gates is necessary, not sufficient. `fraud-detector/1` stays provisi
 | **D46** | Internal chronological splits: 50/50 calibrator fit/selection, 50/25/25 conformal fit/α choice/evaluation |
 | **D48** | Authorises **one** second post-hoc, non-independent measurement of the frozen D44 candidate (bootstrap CIs and fairness audit missing on 10 November). One `completed` entry consumes it; no rerun under another reason or revision label |
 
+Passing the gates is necessary, not sufficient. Still open before the registry record can be called approved:
+
+- **D52 acceptance, in writing, by P1 and P2.** No numeric minimum group size and no binary fairness threshold is approved today; the proposed alert level (F/M auto-block gap > 5 points, review-rate ratio > 2) is a proposal, not a criterion.
+- **An explicit decision on `champion`.** Either keep `v1` under its known disparity — the automatic fraud-block rate is 94.42 % for F against 98.17 % for M, a 3.75-point gap, 95 % CI [2.19; 5.32] — or promote the challenger once it has passed the same gates and the same parity checks.
+- **One promotion exercised end to end through Git** (D20). The 27 November move was a manual registry operation, so the auto-opened PR, the `git revert` rollback and the post-rollout alias step have not been exercised on `fraud-detector` itself yet.
+- **`evaluation_run_id` written at promotion time.** `/api/v1/ml/performance` reads it from the version's tags; it is a tag, not a gate, so a promotion that skips it leaves the endpoint `unavailable` even though the model serves correctly.
+
 The final test set is read by exactly one program (`evaluate_final_candidate.py`), the prediction journal is reserved before the source is opened, and the measurement never promotes anything. Details and the approved protocol fingerprint are in [`docs/decisions.md`](docs/decisions.md) and [`ml/README.md`](ml/README.md).
 
 ### 3.8 Verified state
 
-- Model registry: `fraud-detector` version `1`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `status=PROVISIONAL`, alias `challenger`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, no `champion` alias.
-- Serving: `ml-service` 2/2 pods, live ConfigMap `MODEL_MODE=real` and `MODEL_URI=models:/fraud-detector/1`; `/api/v1/ml/model` reports `version=1`, `algorithm=xgboost-calibrated`, `alpha=0.02`, `mode=real`.
-- Tests: `ml/tests` 498, `ml-service/tests` 36, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean.
+- **Model registry.** `fraud-detector` version `1` — `status=CHAMPION`, alias `champion`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, `alpha=0.02`. Version `2` is `PROVISIONAL` without an alias (run `0f2903fdf8b14452b1ed4751d311c13d`) and version `3` is `PROVISIONAL` with `challenger` (run `0d0cb4391b514f5694a0dfb1fc95bf65`, no `evaluation_run_id`); the three share the same candidate digest, so the challenger differs from the champion by its provenance record, not by its weights.
+- **Serving.** `ml-service` runs 2/2 pods on `fraud-detector/1`: `/api/v1/ml/model` reports `version=1`, `algorithm=xgboost-calibrated`, `alpha=0.02`, `mode=real`, and `/api/v1/ml/performance` returns `status=ready` from run `7c4ef7e5ee714628867d62cbd8807b37` (the `5_evaluate` child of `cbb1cf0f…`): PR-AUC `0.8755` [0.8638; 0.8867], coverage `0.9796` legitimate / `0.9613` fraud, review rate `0.69 %`. The served version is pinned in Git (`MODEL_URI=models:/fraud-detector/1`, D20); the alias is registry metadata and never the serving reference.
+- **Parity.** The 100-case synthetic reference ([`reference_100_synthetic.json`](ml/tests/fixtures/reference_100_synthetic.json), `12657889…`) reproduces exactly from the registry artifact of version `3`: 0 mismatch, 34 `[0]`, 35 `[1]`, 31 `[]`. The same check is repeated on any version before it is served. It validates the serving contract, not performance or fairness.
+- **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58) and CI runs the suites on it; the cluster upgrade is applied with `kubectl apply -k deploy/k8s/ml`, and its Alembic step (`dc11669786a5` → `f4a9b2c7d1e6`) has no downgrade, which is why it is rehearsed on a dump and a PVC copy first.
 
 ## 4. DevOps
-_TODO (P4)_
+
+### 4.1 Deployment paths and current evidence
+
+Docker Compose is the local development path; the shared environment is the
+three-node `kind-fintech` cluster (one control-plane, two workers). Application
+images use commit tags or reviewed GHCR digests, not `latest`. Base application
+manifests are in [`deploy/k8s/apps`](deploy/k8s/apps), data resources in
+[`deploy/k8s/data`](deploy/k8s/data), and ML resources in
+[`deploy/k8s/ml-service`](deploy/k8s/ml-service). PostgreSQL/RabbitMQ PVCs must
+survive upgrades; schema changes are not undone by reverting an image.
+
+P4 was merged in [PR #152](https://github.com/reda253/fintech-mlops-lsi/pull/152)
+at `17ed300`. The PR passed 23 checks with two dispatch-only jobs skipped.
+The merged commit passed 18 checks, including SonarCloud, Trivy and Gitleaks.
+On 19 December 2026, the shared cluster had three Ready nodes, eight available
+business Deployments and two Bound data PVCs. The business images still used
+`e9a57d9`. Argo CD and ML-service were absent from this cluster, and the
+`fintech` namespace had no HPA, PDB or NetworkPolicy. The isolated two-worker
+rollout, paired NetworkPolicy probes and worker recovery passed in PR CI.
+See [P4 delivery and T8/T9/T11 evidence](docs/p4-final-delivery.md).
+
+| Scope | Implemented/prepared | Still unverified or blocked |
+|---|---|---|
+| [#40](https://github.com/reda253/fintech-mlops-lsi/issues/40): GitOps/CD | App-of-apps, Sealed Secrets lab validation, owner-gated controller publication workflow | Resolve the Argo runtime scan findings, publish and verify all four controller digests, then validate shared adoption and automatic sync |
+| [#41](https://github.com/reda253/fintech-mlops-lsi/issues/41): HA/network | Metrics Server observed; synthetic CPU70 HPA/PDB and isolated two-worker spread, rollout, enforcing-CNI allow/deny and recovery validated | Actual adopted workload behavior, full production connectivity matrix, specification discrepancy review and team demonstration |
+| [#42](https://github.com/reda253/fintech-mlops-lsi/issues/42): rollback | Failed-rollout watcher, PostSync E2E, exact-revision/deduplication guards and protected revert-PR preparation | Administrator activation and real protected GitHub recovery; human merge latency remains part of recovery |
+| [#43](https://github.com/reda253/fintech-mlops-lsi/issues/43) / [#44](https://github.com/reda253/fintech-mlops-lsi/issues/44): experiments | k6 open-arrival profiles, calibration, bounded C1-C9 plans, evidence collection and triplicate report tool | Measured C_min/C_max, second generator, P5 endpoints, actual main/C1-C9 runs x3, hypothesis review and videos |
+| [#45](https://github.com/reda253/fintech-mlops-lsi/issues/45): handoff | This section links the implementation, runbooks and evidence | Team review/demonstration and final measured results; no issue is closed by documentation alone |
+
+### 4.2 GitOps, security and recovery boundaries
+
+[`team-cd`](deploy/overlays/team-cd) consumes `ha -> team-release`; ML-HA and
+monitoring remain separate manual candidates. `MODEL_URI` is an exact model
+version (D20), never `@champion`. The ML-HA overlay copies reviewed ConfigMap
+fields into pod-template annotations so their changes trigger a rolling update.
+The registry alias is not deployment approval or a serving reference.
+
+Argo PostSync tests and the failure watcher prepare a **protected rollback PR**
+for the exact failed promotion. They do not push `main`, merge automatically or
+use `kubectl rollout undo`. Required reviews, CI and protected-environment gates
+remain active. This is automatic PR preparation, not unattended recovery; see
+the [D24 validation boundaries](docs/p4-d24-validation-report.md).
+
+The [controller mirror](docs/ghcr-controller-mirror.md) uses the repository
+`GITHUB_TOKEN`, pinned inputs and blocking scans before publication and after
+pulling each published digest. All four candidates must clear the preflight
+before the first push. The retained Argo candidate still reports 16 HIGH
+findings across three embedded binaries. The
+[private pull bootstrap](docs/ghcr-controller-bootstrap.md) covers the separate
+read-only credential in the controller namespaces.
+
+### 4.3 Validation and operating runbooks
+
+From the repository root, these checks do not deploy workloads:
+
+```cmd
+git status --short
+docker compose config --quiet
+kubectl --context kind-fintech get nodes
+kubectl --context kind-fintech -n data get pods,pvc
+python -B -m unittest discover -s deploy/bootstrap -p "test_controller_*.py"
+node load-tests/run-tests.mjs
+make experiment NAME=C4 RUN=1
+```
+
+The last command **prints a plan only** and requires `make`; it does not inject
+a fault. Official load runs require an approved context, reviewed synthetic
+fixtures, scoped accounts, trusted HTTPS and a second computer (D28). D29
+requires three runs; report median/min/max and keep failures rather than rerun
+until green. Video hashes identify files, not proof of a successful experiment.
+No measured capacity or completed campaign is claimed here.
+
+- [Application deployment prerequisites](docs/kubernetes-apps.md) and [guarded full installer](docs/kubernetes-shared-deployment.md).
+- [Shared GitOps adoption](docs/team-gitops-adoption.md) and [controller publication/adoption gates](docs/issue40-publication-adoption.md).
+- [PostgreSQL backup/restore rehearsal](docs/postgres-backup-restore.md): restore into a separate database; preserve ownership, privileges, Flyway history and HMAC keys.
+- [P5 monitoring handoff](docs/p4-monitoring-handoff.md) and [load/chaos evidence format](load-tests/README.md).
+
+The workstation has 16 GiB physical RAM, while Docker was allocated about
+7.6 GiB. Scheduling requests are not a measured memory budget. Monitoring,
+controller and HA activation still need headroom, team approval and runtime
+validation. Never delete/recreate a cluster or PVC to resolve an adoption conflict.
 
 ## 5. Frontend and observability
-_TODO (P5)_
+
+### 5.1 Interface frontend
+
+L’interface **React / Vite** regroupe des pages de pilotage de la fraude, des
+transactions, de revue, d’administration, de monitoring et de ML. Les écrans
+permettent de parcourir les informations disponibles selon le rôle et les
+fonctionnalités effectivement implémentées.
+
+> **Mode démonstration.** Certaines pages, graphiques et actions utilisent des
+> données fictives. Leur affichage ne prouve ni la présence de données réelles,
+> ni une connexion aux API, ni la persistance après actualisation. Les états
+> vides et les erreurs de services doivent rester distincts d’une valeur nulle.
+
+L’image Docker frontend utilise par défaut le mode démo et les mocks
+(`FRONTEND_AUTH_MODE=demo`, `FRONTEND_USE_MOCKS=true`). L’authentification JWT
+frontend n’est pas entièrement implémentée : changer un drapeau ne suffit pas
+à connecter les pages aux API réelles. Les variables `VITE_*` sont visibles
+dans les ressources envoyées au navigateur : **ne jamais y mettre de secret**.
+
+Le [guide Docker frontend](docs/frontend-docker.md) détaille prérequis,
+configuration, démarrage, proxy et limites. Dans sa configuration Compose par
+défaut, l’interface utilise `http://localhost:8087` ; le port et les services
+effectivement démarrés peuvent varier. Le point de santé du frontend ne
+prouve pas que toute la plateforme ou la gateway fonctionne.
+
+#### Vérifications frontend
+
+Depuis le dossier `frontend` :
+
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+Ces commandes ne remplacent pas les tests navigateur ni les tests d’intégration
+avec les services réels. Consulter le guide Docker pour les tests associés.
+
+### 5.2 Workflow d’observabilité
+
+![Schéma des flux de métriques et de logs](docs/images/readme/observabilite.png)
+
+| Élément | Rôle | Point d’attention |
+|---|---|---|
+| **Prometheus** | Collecte les métriques et évalue des règles. | Une série absente ou `No data` n’est pas un zéro mesuré. |
+| **Alloy** | Collecte les journaux des pods pour Loki. | Son état et sa configuration doivent être vérifiés. |
+| **Loki** | Stocke et interroge les logs ; évalue les règles Loki configurées. | Un log injecté directement ne valide pas la collecte Alloy. |
+| **Grafana** | Présente dashboards, requêtes et états des alertes. | Une page de démonstration frontend n’est pas une lecture Grafana en direct. |
+| **Alertmanager** | Route les alertes selon sa configuration active. | L’état `Firing` ne prouve pas la réception d’une notification. |
+
+La documentation du projet décrit une configuration Discord possible ; son
+activation effective et ses destinataires doivent être vérifiés dans chaque
+environnement. Lors de l’inspection locale, le point de contact `null`
+affichait « No integrations configured » : cette observation ne valide pas
+la livraison des notifications et ne décrit pas tous les environnements.
+
+Références : [monitoring Kubernetes](docs/monitoring-kubernetes.md),
+[monitoring Docker](docs/monitoring-docker.md),
+[dashboards et alertes](docs/monitoring-dashboards-alerts.md) et
+[index des runbooks](monitoring/runbooks/README.md). Les installations Docker
+Compose et Kubernetes peuvent correspondre à des instances Grafana distinctes.
+
+#### Accès local à Grafana Kubernetes
+
+Une fois la pile installée et Grafana prêt :
+
+```sh
+kubectl -n monitoring port-forward svc/prometheus-grafana 13001:80
+```
+
+Garder le terminal ouvert et consulter `http://localhost:13001`. Si le port est
+occupé, choisir un port local libre. Obtenir les identifiants par le canal
+approuvé par l’équipe ; ne pas les copier dans le README ni les captures.
+Arrêter le transfert avec `Ctrl+C` lorsqu’il n’est plus nécessaire.
+
+### 5.3 Alertes, expériences et preuves
+
+![Schéma du cycle d’un test d’alerte](docs/images/readme/test-alerte.png)
+
+Dans **Grafana → Alerting → Alert rules**, consulter les règles Prometheus et
+Loki ainsi que leurs instances. Avant un essai, confirmer le périmètre,
+l’autorisation, les effets sur les services et le routage des notifications.
+Les simulations doivent être identifiées comme telles et les ressources
+créées pour le test nettoyées à la fin.
+
+Les [tests isolés de l’issue #52](monitoring/tests/issue52/README.md) utilisent
+`promtool` et des séries fictives, avec vérification préalable des règles
+copiées. Ils couvrent au moins un scénario par règle Prometheus du projet,
+mais ne prouvent pas que toutes les branches, les *recording rules*, les règles
+chargées dans le cluster ou les notifications ont été vérifiées. Le
+[bilan des preuves](docs/preuves/issue52/README.md) distingue les captures
+existantes des vérifications restant à confirmer avec l’équipe.
+
 
 ## 6. How to run
 _TODO_ — prerequisites: JDK 21, Docker, kind, kubectl.

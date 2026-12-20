@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "created_at": "2026-12-12T20:33:58.127188+00:00",
+  "repository": "reda253/fintech-mlops-lsi",
+  "recipe_commit": "998e79767212f35d481388db52be21816b6b8d32",
+  "platform": "linux/amd64",
+  "publication_authorization": "required",
+  "published": false,
+  "images": {
+    "argocd": {
+      "local_tag": "fintech-argocd:3.6.4-security2",
+      "local_index_digest": "sha256:94b04162a1139fb890fbbdab2d9de48fe57ad0eec5ed4a66c2a8a237acce6bd7",
+      "platform_manifest_digest": "sha256:f5f1cae788f77a9cc8549bbfa1e7ab140b99fcc7daf828375682505ceb842803",
+      "image_config_digest": "sha256:18be4d9420b0458cd5b0ff12d5b73d0d7ffdf091ddc90464596b7fd29a079be5",
+      "archive_sha256": "eb4b86466d9f600d7f291e7175b111bff14d13d7aff29719eea42cba283975db",
+      "scan_sha256": "8aefbe3af76ede360ea3bb07960edada10b853377bded7695836d0ff3aecbf2f",
+      "scan_created_at": "2026-12-12T20:00:05.099730852Z",
+      "expected_published_ref": "ghcr.io/reda253/fintech-mlops-lsi/controllers/argocd@sha256:94b04162a1139fb890fbbdab2d9de48fe57ad0eec5ed4a66c2a8a237acce6bd7",
+      "destination": {
+        "repository": "ghcr.io/reda253/fintech-mlops-lsi/controllers/argocd",
+        "tag": "gitops-998e79767212f35d481388db52be21816b6b8d32-94b04162a113"
+      }
+    },
+    "redis": {
+      "local_tag": "fintech-argocd-redis:8.6.4-security1",
+      "local_index_digest": "sha256:143c8c6403c23b594ab0e11868d82ac9abacc2285a918b5f9242b34068c2c6fc",
+      "platform_manifest_digest": "sha256:ffa1e93f544279767bd2d8b6413046e370034783dfa77b65261e357f957db0ce",
+      "image_config_digest": "sha256:e39503cb7988b7c52604dd7ff88d982a8da7a5bb47860dee3305f30f764d7c3a",
+      "archive_sha256": "1397a7fe7b2a75878254e0607c8a4fcbe91a662a5bfba2e96a365bb8815be9c3",
+      "scan_sha256": "bee1ba5bf5fbd026359146db43db148ffc90eb312721bd3284f252ea10cd1aab",
+      "scan_created_at": "2026-12-12T19:53:34.226868633Z",
+      "expected_published_ref": "ghcr.io/reda253/fintech-mlops-lsi/controllers/redis@sha256:143c8c6403c23b594ab0e11868d82ac9abacc2285a918b5f9242b34068c2c6fc",
+      "destination": {
+        "repository": "ghcr.io/reda253/fintech-mlops-lsi/controllers/redis",
+        "tag": "gitops-998e79767212f35d481388db52be21816b6b8d32-143c8c6403c2"
+      }
+    },
+    "dex": {
+      "local_tag": "fintech-dex:2.46.1-security1",
+      "local_index_digest": "sha256:845800941adc45da3c1991dcbc10fb5074318b8c04e953b2e617418be65bac60",
+      "platform_manifest_digest": "sha256:0328cb07e2b2a8a7071171953d8d5910697e64be5d91d19349d665a2bd6bc873",
+      "image_config_digest": "sha256:fb1107d3d2c1674c3757f4a0b8a70246bf0fdb20b542857683cb03382abbf690",
+      "archive_sha256": "6b09b22fd5a299d3adad58005f85d44db2facc7c0961db9b84588c18ba006d44",
+      "scan_sha256": "679704f168a269492aafc8df1e786da04aecb518e371e71b35ad1735dc983922",
+      "scan_created_at": "2026-12-12T19:53:59.440850789Z",
+      "expected_published_ref": "ghcr.io/reda253/fintech-mlops-lsi/controllers/dex@sha256:845800941adc45da3c1991dcbc10fb5074318b8c04e953b2e617418be65bac60",
+      "destination": {
+        "repository": "ghcr.io/reda253/fintech-mlops-lsi/controllers/dex",
+        "tag": "gitops-998e79767212f35d481388db52be21816b6b8d32-845800941adc"
+      }
+    },
+    "sealed-secrets": {
+      "local_tag": "fintech-sealed-secrets:0.41.2-security1",
+      "local_index_digest": "sha256:b1d86e198dcefc1a4686c503f832eadad04b9e8a495ce3244641fc1fdf037527",
+      "platform_manifest_digest": "sha256:deb335ba3d9d691d38da90f6539dfc4f9088899790df5a08f4d22ffb077e3334",
+      "image_config_digest": "sha256:cbcbb2569d3d4279994479843d74b314152d671f8bdbe9808e6037c4e89c1da9",
+      "archive_sha256": "678207f2e2ba17e2ef20954b24aefceb0991d4e245c6d057e6480485ec9f8afb",
+      "scan_sha256": "7e499b3051872718d64e2634683106e45f63c198921176c13b9a4c9e53b7c1c2",
+      "scan_created_at": "2026-12-12T19:54:07.002301987Z",
+      "expected_published_ref": "ghcr.io/reda253/fintech-mlops-lsi/controllers/sealed-secrets@sha256:b1d86e198dcefc1a4686c503f832eadad04b9e8a495ce3244641fc1fdf037527",
+      "destination": {
+        "repository": "ghcr.io/reda253/fintech-mlops-lsi/controllers/sealed-secrets",
+        "tag": "gitops-998e79767212f35d481388db52be21816b6b8d32-b1d86e198dce"
+      }
+    }
+  },
+  "representation": "review_projection",
+  "authorization_payload_sha256": "4366a5f95248c37f99ad7437d5092c30109278989da4ad4dbac92e18e19ccaaf"
+}

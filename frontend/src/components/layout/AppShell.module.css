@@ -22,3 +22,11 @@
   .content { padding: 0 16px 32px; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.6); }
 }
+/* Fond commun à l'espace authentifié. */
+.main{background:linear-gradient(rgba(7,7,9,.18),rgba(7,7,9,.18)),url('../../assets/fond-application-relief.png') center top / cover fixed no-repeat #080808}
+/* Noir royal profond et reflet discret. */
+.main{background:linear-gradient(125deg,rgba(0,0,0,.2),rgba(7,7,8,.2)),url('../../assets/fond-application-relief.png') center top / cover fixed no-repeat #080808}
+/* Fond noir brillant et sculpture orange unique. */
+.main{background:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.08)),url('../../assets/fond-application-relief.png') center top / cover fixed no-repeat #080808}
+/* Fond unique continu derrière les panneaux et la navigation. */
+.shell{background:linear-gradient(rgba(4,4,5,.16),rgba(4,4,5,.16)),url('../../assets/fond-application-relief.png') center top / cover fixed no-repeat #080808}.main{background:transparent}

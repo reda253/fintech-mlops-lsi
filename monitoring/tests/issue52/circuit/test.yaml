@@ -1,0 +1,29 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: circuit ouvert puis ferme
+    interval: 1m
+    input_series:
+      - series: 'resilience4j_circuitbreaker_state{state="open",application="service-test",name="circuit-test"}'
+        values: '0 1 1 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CircuitBreakerOpen
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: CircuitBreakerOpen
+        exp_alerts:
+          - exp_labels:
+              state: open
+              application: service-test
+              name: circuit-test
+              severity: warning
+            exp_annotations:
+              summary: 'Circuit breaker ouvert (circuit-test)'
+              description: "Le circuit breaker circuit-test sur service-test est à l'état OPEN (mode fail-safe activé)."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-02-microservices-red'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md'
+      - eval_time: 3m
+        alertname: CircuitBreakerOpen
+        exp_alerts: []
