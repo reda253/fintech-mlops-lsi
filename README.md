@@ -210,7 +210,7 @@ The registered artifact is a `pyfunc` wrapper around `CalibratedPriorClassifier`
 
 ### 3.5 Metrics catalog
 
-`/metrics` is scraped from inside the cluster (`monitoring/prometheus.yml`) and is never routed by the gateway.
+`/metrics` is never routed by the gateway. In Docker Compose, Prometheus scrapes it through `monitoring/prometheus.yml`. In Kubernetes, `deploy/k8s/ml-service/servicemonitor.yaml` is prepared but still excluded from `deploy/k8s/ml-service/kustomization.yaml`, and the `monitoring` namespace is empty: no in-cluster Prometheus scrapes it today. The ServiceMonitors in `monitoring/k8s/servicemonitors.yaml` become active only once kube-prometheus-stack is installed.
 
 | Metric | Type | Labels | Purpose |
 |---|---|---|---|
@@ -267,7 +267,7 @@ The final test set is read by exactly one program (`evaluate_final_candidate.py`
 - **Model registry.** `fraud-detector` version `1` — `status=CHAMPION`, alias `champion`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, `alpha=0.02`. Version `2` is `PROVISIONAL` without an alias (run `0f2903fdf8b14452b1ed4751d311c13d`) and version `3` is `PROVISIONAL` with `challenger` (run `0d0cb4391b514f5694a0dfb1fc95bf65`, no `evaluation_run_id`); the three share the same candidate digest, so the challenger differs from the champion by its provenance record, not by its weights.
 - **Serving.** `ml-service` runs 2/2 pods on `fraud-detector/1`: `/api/v1/ml/model` reports `version=1`, `algorithm=xgboost-calibrated`, `alpha=0.02`, `mode=real`, and `/api/v1/ml/performance` returns `status=ready` from run `7c4ef7e5ee714628867d62cbd8807b37` (the `5_evaluate` child of `cbb1cf0f…`): PR-AUC `0.8755` [0.8638; 0.8867], coverage `0.9796` legitimate / `0.9613` fraud, review rate `0.69 %`. The served version is pinned in Git (`MODEL_URI=models:/fraud-detector/1`, D20); the alias is registry metadata and never the serving reference.
 - **Parity.** The 100-case synthetic reference ([`reference_100_synthetic.json`](ml/tests/fixtures/reference_100_synthetic.json), `12657889…`) reproduces exactly from the registry artifact of version `3`: 0 mismatch, 34 `[0]`, 35 `[1]`, 31 `[]`. The same check is repeated on any version before it is served. It validates the serving contract, not performance or fairness.
-- **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58) and CI runs the suites on it; the cluster upgrade is applied with `kubectl apply -k deploy/k8s/ml`, and its Alembic step (`dc11669786a5` → `f4a9b2c7d1e6`) has no downgrade, which is why it is rehearsed on a dump and a PVC copy first.
+- **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `simulator/tests` 9 (live gateway submission, delayed chargeback feedback, token refresh, dry-run), `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58) and CI runs the suites on it; the cluster upgrade is applied with `kubectl apply -k deploy/k8s/ml`, and its Alembic step (`dc11669786a5` → `f4a9b2c7d1e6`) has no downgrade, which is why it is rehearsed on a dump and a PVC copy first.
 
 ## 4. DevOps
 
@@ -449,10 +449,24 @@ existantes des vérifications restant à confirmer avec l’équipe.
 
 
 ## 6. How to run
-_TODO_ — prerequisites: JDK 21, Docker, kind, kubectl.
+
+Prerequisites: JDK 21, Docker, kind and kubectl. From the repository root:
+
+- **Docker Compose:** `docker compose config --quiet && docker compose up -d` (API gateway on
+  `localhost:8080`, frontend and Prometheus included; see [docs/devops-setup.md](docs/devops-setup.md)).
+- **kind cluster:** `kind create cluster --name fintech --image kindest/node:v1.37.0 --config deploy/bootstrap/kind-config.yaml`, then install metrics-server and Traefik as described in
+  [docs/devops-setup.md](docs/devops-setup.md).
+- **Python suites:** `pytest ml/tests -v`, `cd ml-service && pytest -v`, `cd simulator && pytest -v`.
+- **Java services:** `cd services && ./mvnw verify` (JDK 21; use `./mvnw`, not bare `java`).
+- **MLflow 3.18 upgrade:** follow [deploy/k8s/ml/README.md](deploy/k8s/ml/README.md) — fresh schema dump and PVC copy first, the Alembic migration is forward-only.
 
 ## 7. Limits and future work
-_TODO_
+
+- **Governance.** D52 is still a proposition without written P1/P2 acceptance: no numeric minimum group size and no binary fairness threshold is approved. The `champion` alias on `fraud-detector/1` was moved on 27 November without written agreement; an end-to-end promotion through Git (D20), including a production `git revert` rollback, has not been exercised on `fraud-detector` (only the 21 November smoke rehearsal). The D48 report keeps `registry_smoke=UNVERIFIED` and `promotion_ready=false`.
+- **MLflow upgrade.** The manifests pin MLflow 3.18.0 (D58) but the kind cluster is still applied separately through the one-way migration window; until that window is executed the live server remains 3.17.2.
+- **Monitoring.** The `monitoring` namespace is empty in the cluster; ServiceMonitors exist in the repository but are not scraped there, so CPU throttling counters (`container_cpu_cfs_throttled_seconds_total`) are not available in-cluster.
+- **Capacity.** At 200 req/s, 2 replicas drop iterations; ≥ 3 replicas sustain the load with 0 % errors, 100 % checks and model p95 ≤ 22 ms. The HTTP p95 is not a stable single number on the shared 8-thread workstation (3 replicas gave 16.1 ms and 100.2 ms back-to-back), and the controlled 3-run matrix with warm-up, client CPU and throttling telemetry is not done.
+- **Simulator and fairness.** Chargeback labels populate production counters only after `FeedbackMatchingJob` matches them; replaying traffic is not an evaluation. The fairness results below are the D48 post-hoc measurement, not a new independent validation; any remediation must use new data under a pre-registered protocol.
 
 ## Limites éthiques et audit d'équité
 
@@ -478,27 +492,89 @@ comparaisons sont descriptives, sans verdict binaire d'équité ni retouche
 ultérieure du modèle. XGBoost reste provisoire, sans promotion automatique.
 
 <!-- BEGIN FAIRNESS RESULTS -->
-**Résultats réels en attente.** Aucun chiffre d'équité synthétique ne doit être
-présenté comme une mesure finale. Les artefacts réels doivent être fournis et vérifiés.
-
-Run MLflow : **à compléter**. D48 est une seconde mesure post hoc non indépendante.
+**D48 — seconde mesure post hoc, non indépendante.** Run MLflow de publication : `e0adc3e7bee847648199f57a5b15de41`. Alpha = 0,02 ; bootstrap transactionnel : 10 000 tirages, seed 42, IC percentile 95 %.
 
 | Attribut | Groupe | N | Fraudes | Légitimes | Fraudes bloquées [IC 95 %] | Fraudes interceptées [IC 95 %] | Légitimes bloqués [IC 95 %] | Revue [IC 95 %] |
 |---|---|---:|---:|---:|---|---|---|---|
-| Genre | F | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Genre | M | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 0–25 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 26–35 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 36–45 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 46–55 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 56–65 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 66–120 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Genre | F | 304 886 | 1164 | 303 722 | 94.42 % [93.04 % ; 95.71 %] | 95.96 % [94.77 % ; 97.08 %] | 1.60 % [1.55 % ; 1.64 %] | 0.84 % [0.80 % ; 0.87 %] |
+| Genre | M | 250 833 | 981 | 249 852 | 98.17 % [97.28 % ; 98.95 %] | 98.67 % [97.91 % ; 99.32 %] | 1.06 % [1.02 % ; 1.10 %] | 0.51 % [0.49 % ; 0.54 %] |
+| Âge | 0-25 | 54 029 | 220 | 53 809 | 98.64 % [96.86 % ; 100.00 %] | 98.64 % [96.86 % ; 100.00 %] | 1.78 % [1.67 % ; 1.89 %] | 0.79 % [0.71 % ; 0.86 %] |
+| Âge | 26-35 | 122 790 | 410 | 122 380 | 94.39 % [92.01 % ; 96.53 %] | 95.12 % [92.88 % ; 97.12 %] | 1.46 % [1.40 % ; 1.53 %] | 0.70 % [0.66 % ; 0.75 %] |
+| Âge | 36-45 | 116 926 | 364 | 116 562 | 96.70 % [94.72 % ; 98.37 %] | 97.80 % [96.12 % ; 99.17 %] | 1.34 % [1.28 % ; 1.41 %] | 0.69 % [0.65 % ; 0.74 %] |
+| Âge | 46-55 | 109 372 | 424 | 108 948 | 95.28 % [93.23 % ; 97.22 %] | 96.93 % [95.22 % ; 98.47 %] | 1.47 % [1.40 % ; 1.55 %] | 0.75 % [0.70 % ; 0.80 %] |
+| Âge | 56-65 | 69 615 | 341 | 69 274 | 95.60 % [93.31 % ; 97.67 %] | 97.07 % [95.15 % ; 98.75 %] | 1.00 % [0.93 % ; 1.08 %] | 0.57 % [0.52 % ; 0.63 %] |
+| Âge | 66-120 | 82 987 | 386 | 82 601 | 97.41 % [95.70 % ; 98.90 %] | 98.45 % [97.11 % ; 99.51 %] | 1.08 % [1.01 % ; 1.15 %] | 0.63 % [0.58 % ; 0.68 %] |
 
-| Comparaison | Métrique | Écart absolu | IC 95 % | Réplications valides |
-|---|---|---|---|---|
-| Groupes à compléter | À compléter | À compléter | À compléter | À compléter |
+Les écarts ci-dessous sont absolus, en points de pourcentage ; IC percentile 95 %, sans correction des comparaisons multiples.
 
-Signaler les valeurs indéfinies et petits effectifs ; ne tirer aucun verdict binaire.
+| Attribut | Groupes | Métrique | Écart absolu [IC 95 %] | Réplications valides |
+|---|---|---|---|---:|
+| Genre | F / M | Fraudes bloquées | 3.75 pp [2.19 pp ; 5.32 pp] | 10000 / 10000 |
+| Genre | F / M | Fraudes interceptées | 2.71 pp [1.37 pp ; 4.08 pp] | 10000 / 10000 |
+| Genre | F / M | Légitimes bloqués | 0.53 pp [0.47 pp ; 0.59 pp] | 10000 / 10000 |
+| Genre | F / M | Revue | 0.32 pp [0.28 pp ; 0.36 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Fraudes bloquées | 4.25 pp [1.54 pp ; 6.98 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Fraudes interceptées | 3.51 pp [0.89 pp ; 6.14 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Légitimes bloqués | 0.31 pp [0.18 pp ; 0.44 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Revue | 0.08 pp [0.01 pp ; 0.17 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Fraudes bloquées | 1.93 pp [0.15 pp ; 4.34 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Fraudes interceptées | 0.83 pp [0.05 pp ; 2.99 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Légitimes bloqués | 0.43 pp [0.31 pp ; 0.57 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Revue | 0.10 pp [0.01 pp ; 0.18 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Fraudes bloquées | 3.35 pp [0.89 pp ; 5.84 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Fraudes interceptées | 1.70 pp [0.11 pp ; 3.88 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Légitimes bloqués | 0.30 pp [0.17 pp ; 0.44 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Revue | 0.04 pp [0.00 pp ; 0.13 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Fraudes bloquées | 3.04 pp [0.41 pp ; 5.69 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Fraudes interceptées | 1.57 pp [0.10 pp ; 3.94 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Légitimes bloqués | 0.77 pp [0.64 pp ; 0.91 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Revue | 0.22 pp [0.12 pp ; 0.31 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Fraudes bloquées | 1.23 pp [0.07 pp ; 3.41 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Fraudes interceptées | 0.19 pp [0.04 pp ; 2.26 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Légitimes bloqués | 0.70 pp [0.57 pp ; 0.83 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Revue | 0.16 pp [0.07 pp ; 0.25 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Fraudes bloquées | 2.31 pp [0.15 pp ; 5.22 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Fraudes interceptées | 2.68 pp [0.34 pp ; 5.33 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Légitimes bloqués | 0.12 pp [0.03 pp ; 0.22 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Revue | 0.01 pp [0.00 pp ; 0.08 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Fraudes bloquées | 0.89 pp [0.06 pp ; 3.96 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Fraudes interceptées | 1.81 pp [0.09 pp ; 4.57 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Légitimes bloqués | 0.01 pp [0.00 pp ; 0.11 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Revue | 0.04 pp [0.00 pp ; 0.11 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Fraudes bloquées | 1.21 pp [0.07 pp ; 4.33 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Fraudes interceptées | 1.95 pp [0.12 pp ; 4.77 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Légitimes bloqués | 0.46 pp [0.36 pp ; 0.56 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Revue | 0.13 pp [0.06 pp ; 0.21 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Fraudes bloquées | 3.02 pp [0.40 pp ; 5.82 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Fraudes interceptées | 3.32 pp [0.92 pp ; 5.85 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Légitimes bloqués | 0.38 pp [0.29 pp ; 0.48 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Revue | 0.07 pp [0.01 pp ; 0.14 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Fraudes bloquées | 1.42 pp [0.07 pp ; 4.09 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Fraudes interceptées | 0.87 pp [0.04 pp ; 3.08 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Légitimes bloqués | 0.13 pp [0.04 pp ; 0.23 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Revue | 0.06 pp [0.00 pp ; 0.13 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Fraudes bloquées | 1.10 pp [0.06 pp ; 3.96 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Fraudes interceptées | 0.73 pp [0.04 pp ; 3.12 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Légitimes bloqués | 0.34 pp [0.24 pp ; 0.43 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Revue | 0.12 pp [0.05 pp ; 0.19 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Fraudes bloquées | 0.71 pp [0.05 pp ; 3.22 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Fraudes interceptées | 0.64 pp [0.04 pp ; 2.67 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Légitimes bloqués | 0.26 pp [0.16 pp ; 0.36 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Revue | 0.06 pp [0.00 pp ; 0.13 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Fraudes bloquées | 0.32 pp [0.05 pp ; 3.40 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Fraudes interceptées | 0.13 pp [0.04 pp ; 2.76 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Légitimes bloqués | 0.47 pp [0.37 pp ; 0.57 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Revue | 0.18 pp [0.10 pp ; 0.25 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Fraudes bloquées | 2.13 pp [0.15 pp ; 4.69 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Fraudes interceptées | 1.51 pp [0.09 pp ; 3.55 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Légitimes bloqués | 0.39 pp [0.29 pp ; 0.49 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Revue | 0.12 pp [0.04 pp ; 0.19 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Fraudes bloquées | 1.81 pp [0.09 pp ; 4.55 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Fraudes interceptées | 1.38 pp [0.07 pp ; 3.64 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Légitimes bloqués | 0.08 pp [0.00 pp ; 0.18 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Revue | 0.06 pp [0.00 pp ; 0.14 pp] | 10000 / 10000 |
+
+Les effectifs de fraudes varient de 220 à 424 selon la tranche d’âge. Une borne d’IC atteint 100 % pour le blocage des 0–25 ans ; un faible effectif ou un IC large ne démontre pas l’absence de disparité. Aucun seuil numérique minimal ni verdict binaire d’équité ne sont fixés. Les métriques indéfinies seraient affichées `N/A (undefined)` ; les valeurs de ce tableau sont définies. Les IC supposent des transactions indépendantes malgré les cartes répétées. Aucune promotion automatique ni retouche du modèle.
 <!-- END FAIRNESS RESULTS -->
 
 `evaluate_final_candidate.py` reste le seul lecteur et exécuteur de

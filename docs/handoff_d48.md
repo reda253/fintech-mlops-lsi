@@ -2,6 +2,8 @@
 
 État au **29 novembre 2026**, base `origin/main@9674d84`. Ce document clôt le périmètre technique livré par P2 et attribue les suites encore ouvertes ; il ne vaut pas approbation de déploiement ou de promotion.
 
+> **Mise à jour du 20 décembre 2026 (constat, sans réécrire l'état du 29 novembre).** Depuis cette date : #146 a restauré `/api/v1/ml/performance` (run `7c4ef7e5ee714628867d62cbd8807b37`, PR-AUC 0,8755 [0,8638 ; 0,8867]) et la voie mono-ligne ; #147 épingle la version servie dans Git (D20) et `promote.py` n'écrit plus l'alias `champion` ; #149 a corrigé README §3.7/§3.8 ; #165 a livré `POST /api/v1/risk/feedback` et les compteurs de production (D67). Le point « Exécution de `ml/scripts/verify_reference_100.py` » n'a pas de script dédié (ce fichier n'existe pas) : la parité 100 cas est vérifiée par les tests/contrôles existants et documentée dans README §3.8 (fixture `12657889…`, 0 écart sur la version 3). En revanche D52 reste une proposition non signée, le rollback de production n'a jamais été exercé sur `fraud-detector`, et le smoke Registry du rapport D48 reste `UNVERIFIED` (artefact historique non réécrit).
+
 ## 1. Périmètre P2 clôturé
 
 | Livraison mergée | Contenu vérifié | SHA de merge |
