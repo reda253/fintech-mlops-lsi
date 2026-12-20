@@ -65,6 +65,9 @@ risk:
   profile-cache:
     ttl: 10m
     max-size: 100000
+  feedback:                   # matches true labels with decisions, then counts them (§5.9)
+    interval-ms: ${FEEDBACK_INTERVAL_MS:5000}
+    batch-size: ${FEEDBACK_BATCH_SIZE:500}
 
 server:
   port: 8084

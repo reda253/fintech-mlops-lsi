@@ -15,7 +15,7 @@ transaction ─► POST /internal/risk/assess
                        [0] ─► APPROUVER   [1] ─► BLOQUER   [0,1] or [] ─► REVUE  (MODELE_CONFIANT / MODELE_INCERTAIN)
 ```
 
-ml-service never decides: risk-service applies the policy (`DecisionPolicy`). **Nothing is ever approved without a usable model answer.** Every REVUE opens an `OUVERTE` review in the same DB transaction as the assessment; its id is returned as `reviewId`. Feedback and labels come in their own issue.
+ml-service never decides: risk-service applies the policy (`DecisionPolicy`). **Nothing is ever approved without a usable model answer.** Every REVUE opens an `OUVERTE` review in the same DB transaction as the assessment; its id is returned as `reviewId`.
 
 The assessment stores what the model said: `fraudProbability`, `predictionSet`, `uncertainty`, `uncertaintyLevel`, `alpha`, `modelName`, `modelVersion` (opaque string: `1`, `mock`, ...) and `mlLatencyMs`. They are null when the model was not reached. `modelName` and `modelVersion` are returned apart; transaction-service joins them as `fraud-detector:1` (D57).
 
@@ -28,6 +28,8 @@ The assessment stores what the model said: `fraudProbability`, `predictionSet`, 
 | `GET /api/v1/risk/reviews?status=&page=&size=&sort=` | ANALYSTE | Oldest first (`openedAt,asc`). Sort on `openedAt` or `closedAt`, else `400` |
 | `GET /api/v1/risk/reviews/{id}` | ANALYSTE | Review + assessment + transaction snapshot + `version`. `404` |
 | `POST /api/v1/risk/reviews/{id}/decision` | ANALYSTE | `{decision: APPROUVER\|BLOQUER, comment, version}`. `409` if decided or stale, `404`, `400` |
+| `POST /api/v1/risk/feedback` | SIMULATEUR | `{transNum, isFraud, reportedAt?}`, always `202`. First label wins. `400` on invalid body |
+| `GET /internal/risk/labels?since=&page=&size=` | any valid JWT (ML pipeline, NetworkPolicy) | Matched labels, oldest first. `400` on a bad `since` |
 
 ## Review queue (§3.7, D62)
 
@@ -43,6 +45,27 @@ review.completed ─► transaction-service: EN_REVUE ─► APPROUVEE | BLOQUEE
 ```
 
 The analyst is the token's `preferred_username` and the event's `actor`. `finalDecision` is `APPROUVEE` or `BLOQUEE`, `modelVersion` is `name:version` (null if the model was not reached). Payload: `contracts/events.md`.
+
+## Label feedback (§5.9, D19, D67)
+
+```
+simulator ─► POST /feedback ─► stored, 202
+FeedbackMatchingJob, every 5 s on every replica (rows claimed with SKIP LOCKED)
+   ├─ label whose assessment exists  ─► matched_at        ─► feedback + conformal counters
+   └─ decided review with a label    ─► truth_compared_at ─► agreement counter
+GET /internal/risk/labels ─► matched labels (CHARGEBACK) + decided reviews (ANALYSTE)
+```
+
+Label, assessment and analyst decision may arrive in any order. Each row is counted at most once: the counters move after the claim commits, so a crash in between loses a count but never doubles it.
+
+| Metric | Counts |
+|---|---|
+| `risk_feedback_total{decision,truth}` | matched labels: confusion matrix, precision, recall |
+| `risk_conformal_evaluated_total{truth}` | those with a prediction set (not `ML_INDISPONIBLE` or `CLIENT_INDISPONIBLE`) |
+| `risk_conformal_covered_total{truth}` | those whose set contains the truth. Coverage = covered / evaluated |
+| `risk_review_agreement_total{analyst_decision,truth}` | analyst decisions compared with the truth |
+
+`truth` is `1` (fraud) or `0`. Every series starts at 0.
 
 ## Downstream calls (§3.6, D59, D60)
 
@@ -61,6 +84,8 @@ Metrics: `risk_decisions_total{decision,reason}`, `risk_reviews_completed_total{
 |---|---|---|
 | `ML_URL` | `http://localhost:8000` | ml-service base URL |
 | `CUSTOMER_URL` | `http://localhost:8082` | customer-service base URL |
+| `FEEDBACK_INTERVAL_MS` | `5000` | Delay between two label matching runs |
+| `FEEDBACK_BATCH_SIZE` | `500` | Rows claimed per statement |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD`, `RABBITMQ_*`, `JWKS_URI` | | As in every service |
 
 ## Run and test
