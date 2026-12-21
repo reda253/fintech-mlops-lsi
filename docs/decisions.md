@@ -76,6 +76,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D63 | 2026-12-11 | notification-service re-broadcasts a stored notification on the `notifications.live` fanout **directly with `RabbitTemplate`, after the commit**, not through an outbox. A failed live publish is logged and counted (`notification_live_publish_failures_total`), never thrown. No `Last-Event-ID` replay: on reconnect the browser reloads `GET /api/v1/notifications` | Outbox table in the `notification` schema; publish inside the transaction; replay missed events from `Last-Event-ID` | The live copy is not a domain event: the notification is already stored, and a lost push only delays it until the next list reload. An outbox would add a table, a relay and a purge for no durability gain. Throwing would retry an event `processed_events` already marks as done, so the retry would be skipped anyway |
 | D64 | 2026-12-11 | Each notification-service replica binds to `notifications.live` with a Spring `AnonymousQueue` (`notification.live.<random>`, non-durable, exclusive, auto-delete, name chosen by the client). SSE: `event: notification`, `id`, JSON `data`; `: ping` every 15 s; 30 min emitter timeout; every stream completed on shutdown | Server-named queue (`""`); durable per-replica queue | Spring re-declares a client-named anonymous queue under the same name when the connection recovers, which a server-named queue does not do reliably. A durable queue per pod would outlive the pod and pile up messages nobody reads. Completing the streams on `ContextClosedEvent` keeps graceful shutdown (20 s) from waiting on open SSE connections |
 | D67 | 2026-12-19 | `POST /api/v1/risk/feedback` only stores the label (first one wins). `FeedbackMatchingJob` (every 5 s, every replica) matches it with the assessment and with the analyst decision, claiming rows with `UPDATE … RETURNING` + `SKIP LOCKED`, then increments the counters after the commit. Adds `risk_conformal_evaluated_total{truth}` as the coverage denominator. `labelledAt` is the matching time, not the reception time. In monitoring, positive = `BLOQUER`, and ratios have no value without labels | Match inside the request and in `AssessmentService`/`ReviewService`; coverage over `risk_feedback_total` (§5.9) | Label, assessment and decision arrive in any order, and two concurrent transactions would miss each other; the decision path stays untouched. Decisions made without the model have no prediction set and would lower coverage. A `since` pull would miss a label matched late |
+| D68 | 2026-12-21 | **Régularisation de l'alias `champion` sur `fraud-detector/1`** (option a de P1 dans #32) : retrait de l'alias sur v1 puis `register_champion --promote-version 1 --model-name fraud-detector --gates /home/omar/d48/quality-gates.json --evaluation-run-id cbb1cf0f1ca341b6baa59e73d80df489`, sans changement de code ni de ConfigMap. v1 est la version mesurée par D48 (`model_uri=models:/fraud-detector/1`) et déjà servie (D20) ; les trois versions partagent l'empreinte `aa1565caf7fed3af833a5613fd76416b6489c9a9f31ee8c523d65e5d9113da33` | Promouvoir v2/v3 (même empreinte, changement de ConfigMap et rollout inutiles) ; relâcher le contrôle de provenance (option b) | D48 et les pods servent déjà v1 ; la régularisation passe par le contrôle de provenance intact et laisse l'alias, `status=CHAMPION` et `evaluation_run_id` sur v1. Preuves dans la section D68 ci-dessous. Ne clôt pas #32 et ne remplace pas une promotion/rollback Git de bout en bout |
 
 
 ## D48 — autorisation conditionnelle de seconde mesure
@@ -239,7 +240,10 @@ candidat sans réglage ne vaut **ni approbation de l'alias `champion` existant,
 ni clôture de #32**. La promotion est traitée séparément : l'alias a été déplacé
 le 27 novembre sans accord écrit, et D52 ne régularise pas cet état ; la
 promotion passe par les quality gates du pipeline (#32) et D20 reste la
-référence pour la version servie.
+référence pour la version servie. Le 21 décembre 2026, l'alias `champion` a été
+régularisé sur `fraud-detector/1` par décision séparée de P1 (option a, D68),
+via le contrôle de provenance intact et les gates D48, sans changement de
+ConfigMap ni rollout.
 
 Limite technique : le service n'expose pas de dimension genre ou tranche d'âge
 dans Prometheus (`ml_predictions_total{model_version,prediction_set}`). La
@@ -397,3 +401,51 @@ arrière est la restauration du dump et le retour à l'image 3.17.2. Preuves :
 `~/mlflow-migration-20261220/` (`migrate-run.log`, `startup.log`,
 `sql-after.txt`, `registry-after.json`). Responsable : P3 (Omar), avec P4 pour
 la fenêtre et le redéploiement.
+
+## D68 — Régularisation de l'alias champion sur fraud-detector/1
+
+Décision de P1 (Reda) publiée dans #32 le 21 décembre 2026 à 18:16 UTC (option
+a) : conserver `fraud-detector/1` comme version mesurée et servie, et
+régulariser l'alias `champion` déplacé manuellement le 27 novembre 2026. Les
+trois versions portent la même empreinte candidat (`aa1565ca…`) ; promouvoir
+v2 ou v3 n'apporterait rien et imposerait un changement de ConfigMap et un
+rollout (D20). L'option (b), relâcher le contrôle de provenance, est refusée.
+
+**Séquence exécutée** sur le cluster kind `fintech` (MLflow 3.18.0), le
+21 décembre 2026 à 18:27:41 UTC :
+
+1. État avant : alias `champion -> 1`, `challenger -> 3` ; v1
+   `status=CHAMPION`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`,
+   run `f20ac523af6745c1bc1a3bfbbc81d07c` ; v2 et v3 `PROVISIONAL`.
+2. Retrait de l'alias `champion` de v1
+   (`MlflowClient.delete_registered_model_alias`).
+3. `python -m ml.scripts.register_champion --promote-version 1 --model-name
+   fraud-detector --gates /home/omar/d48/quality-gates.json
+   --evaluation-run-id cbb1cf0f1ca341b6baa59e73d80df489` : le contrôle de
+   provenance (`model_uri=models:/fraud-detector/1` du run parent D48) passe ;
+   l'alias est reposé, `status=CHAMPION` et `evaluation_run_id` conservé.
+4. État après : identique à l'état avant (`champion -> 1`, `challenger -> 3`),
+   `promoted_at=2026-12-21T18:27:41.188791+00:00`. Aucun changement de code, de
+   ConfigMap ou de pod : aucun rollout n'a été effectué.
+
+**Preuves (§6 du runbook).** Rapport de portes
+`/home/omar/d48/quality-gates.json`, SHA-256
+`e500a674608ecb70f5791e34cc83b907a38ce35aba1c2704fd9d179a55f6d51d` ; six portes
+`gate_non_regression`, `gate_coverage`, `gate_coverage_legit`,
+`gate_coverage_fraud`, `gate_review_rate`, `gate_latency` toutes `true` ; runs
+parent D48 `7438630f60fc4ba78460aecdf0410a8d`, `6_quality_gates`
+`584ff8d2fe014a24910808e066051797`, enregistrement v1
+`f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id`
+`cbb1cf0f1ca341b6baa59e73d80df489` (enfant `5_evaluate`
+`7c4ef7e5ee714628867d62cbd8807b37`, inchangé). Après l'opération,
+`/api/v1/ml/model` répond toujours `version=1`, `mode=real`, `alpha=0.02`
+(`algorithm=xgboost-calibrated`) et `/api/v1/ml/performance` reste
+`status=ready` pour le run `7c4ef7e5ee714628867d62cbd8807b37`.
+
+**Portée.** Cette décision régularise l'alias sur v1 ; elle ne clôt pas #32,
+ne vaut pas approbation du handoff MLOps ni promotion du challenger, et ne
+remplace pas une promotion/rollback de bout en bout par Git (D20, `git revert`
++ rollout), jamais exercée sur `fraud-detector` (seule la répétition à blanc du
+21 novembre 2026 existe). Le rapport D48 reste `registry_smoke=UNVERIFIED` et
+`promotion_ready=false` (artefact historique non réécrit). Responsable : P3
+(Omar) pour l'exécution, P1 (Reda) pour la décision.
