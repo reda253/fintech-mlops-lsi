@@ -1,6 +1,7 @@
 package ma.fintech.risk.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,7 +17,9 @@ import ma.fintech.risk.domain.DecisionPolicy;
 import ma.fintech.risk.domain.PolicyOutcome;
 import ma.fintech.risk.domain.Prediction;
 import ma.fintech.risk.domain.Review;
+import ma.fintech.risk.domain.ReviewStatus;
 import ma.fintech.risk.repository.AssessmentRepository;
+import ma.fintech.risk.repository.DecisionCounts;
 import ma.fintech.risk.repository.ReviewRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -91,6 +94,18 @@ public class AssessmentService {
                 "No assessment for transaction " + transactionId));
     }
 
+    /**
+     * Automatic decisions with {@code from <= assessedAt < to} (a null bound is open), and the reviews open
+     * now. A REVUE stays counted in {@code review} after the analyst decides.
+     */
+    public Stats stats(Instant from, Instant to) {
+        if (from != null && to != null && !from.isBefore(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'from' must be before 'to'");
+        }
+        DecisionCounts counts = assessments.countDecisions(from, to);
+        return new Stats(from, to, counts, reviews.countByStatus(ReviewStatus.OUVERTE));
+    }
+
     private Assessed save(Assessment assessment, PolicyOutcome outcome) {
         assessments.saveAndFlush(assessment);
         UUID reviewId = null;
@@ -116,5 +131,14 @@ public class AssessmentService {
 
     /** An assessment and the review it opened, if any. */
     public record Assessed(Assessment assessment, UUID reviewId) {
+    }
+
+    /** Decision counts over a period; null bounds are open. */
+    public record Stats(Instant from, Instant to, DecisionCounts counts, long openReviews) {
+
+        /** Share of {@code count} in the total, 0 when there is no decision. */
+        public double rate(long count) {
+            return counts.total() == 0 ? 0 : (double) count / counts.total();
+        }
     }
 }
