@@ -28,6 +28,7 @@ The assessment stores what the model said: `fraudProbability`, `predictionSet`, 
 | `GET /api/v1/risk/reviews?status=&page=&size=&sort=` | ANALYSTE | Oldest first (`openedAt,asc`). Sort on `openedAt` or `closedAt`, else `400` |
 | `GET /api/v1/risk/reviews/{id}` | ANALYSTE | Review + assessment + transaction snapshot + `version`. `404` |
 | `POST /api/v1/risk/reviews/{id}/decision` | ANALYSTE | `{decision: APPROUVER\|BLOQUER, comment, version}`. `409` if decided or stale, `404`, `400` |
+| `GET /api/v1/risk/stats?from=&to=` | ADMIN, ANALYSTE | Counts and rates of the automatic decisions by `assessedAt` (`from` inclusive, `to` exclusive, both optional), plus reviews open now. A REVUE stays in `review` after the analyst decides. Rates are 0–1, 0 when `total` is 0. `400` on a bad date or `from` ≥ `to` (D68) |
 | `POST /api/v1/risk/feedback` | SIMULATEUR | `{transNum, isFraud, reportedAt?}`, always `202`. First label wins. `400` on invalid body |
 | `GET /internal/risk/labels?since=&page=&size=` | any valid JWT (ML pipeline, NetworkPolicy) | Matched labels, oldest first. `400` on a bad `since` |
 

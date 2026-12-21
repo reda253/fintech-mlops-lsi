@@ -150,12 +150,20 @@ paths:
     get:
       tags: [assessment]
       summary: Approval / review / block rates (ADMIN, ANALYSTE)
+      description: |
+        Counts the **automatic** decision of each assessment whose `assessedAt` is in the period:
+        a transaction sent to review stays in `review` after the analyst decides.
+        Rates are fractions of `total` between 0 and 1, and 0 when `total` is 0.
+        `openReviews` is the number of reviews open now, whatever the period.
+        Both bounds are optional; without them, all assessments are counted.
       parameters:
         - name: from
           in: query
+          description: On `assessedAt`, inclusive
           schema: { type: string, format: date-time }
         - name: to
           in: query
+          description: On `assessedAt`, exclusive. Must be after `from`
           schema: { type: string, format: date-time }
       responses:
         '200':
@@ -163,6 +171,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Stats' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthorized' }
         '403': { $ref: './common.yaml#/components/responses/Forbidden' }
   /api/v1/risk/feedback:
     post:
