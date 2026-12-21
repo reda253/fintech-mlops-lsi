@@ -124,7 +124,7 @@ L'audit compare `F`/`M` et six tranches d'âge révolu à la transaction : **0�
 
 Le blocage automatique des fraudes est de **94,42 % pour F contre 98,17 % pour M** : écart absolu **3,75 points**, IC 95 % **[2,19 ; 5,32]**. Le blocage des légitimes est de **1,60 % contre 1,06 %**. Les causes ne sont pas établies ; `gender` et `age` sont eux-mêmes des features. Les **60 écarts d'âge sont exploratoires, sans correction des comparaisons multiples**. Les IC supposent des transactions indépendantes malgré les cartes répétées ; les faibles effectifs limitent la précision. Un dénominateur nul donne `N/A (undefined)` dans le rapport et `null` dans le JSON. Aucun minimum numérique d'effectif ni seuil binaire d'équité n'est approuvé.
 
-Le [protocole d'équité](docs/fairness_protocol.md) fixe ces règles. [D52](docs/decisions.md#d52--équité--constat-conservation-du-modèle-surveillance) propose la conservation sans réglage et une surveillance hors ligne ; **son texte attend encore la validation écrite de P1/P2**. Les alertes proposées ne sont donc pas des critères d'acceptation approuvés. Toute remédiation devra être développée sur le développement et évaluée sur des **données nouvelles**, sous protocole pré-enregistré ; le test final consommé ne sera pas réutilisé pour la valider.
+Le [protocole d'équité](docs/fairness_protocol.md) fixe ces règles. [D52](docs/decisions.md#d52--équité--constat-conservation-du-modèle-surveillance) fixe la conservation sans réglage et la surveillance hors ligne ; elle a été **acceptée le 21 décembre 2026 par P1 (Reda) et P2 (Basma)** avec trois seuils d'alerte : écart M−F de blocage automatique > 5 points, rapport F/M des légitimes bloqués > 1,75, rapport F/M des taux de revue > 2 (surveillance : audit mensuel par P2, tableau de bord par P5 sous réserve de son accord). Aucun seuil binaire d'équité ni effectif minimal n'est approuvé. Toute remédiation devra être développée sur le développement et évaluée sur des **données nouvelles**, sous protocole pré-enregistré ; le test final consommé ne sera pas réutilisé pour la valider.
 
 ### 2.7 Provenance, parité et passage au MLOps
 
@@ -134,7 +134,7 @@ Le flux sépare le [précontrôle local](ml/scripts/d48_preflight.py), le [contr
 
 La correction de parité batch/unitaire de la PR #134 est mergée. La [référence de 100 cas](ml/tests/fixtures/reference_100_synthetic.json) est **synthétique, stratifiée, non représentative** : 34 `[0]`, 35 `[1]`, 31 `[]`. Elle teste le contrat et la parité ; elle ne permet aucun taux de performance ou d'équité. Modifier le code du dépôt ne prouve pas que le code embarqué dans une version Registry déjà servie a été remplacé : le déploiement et son smoke doivent être vérifiés séparément.
 
-Limites de validation encore visibles dans les sources mergées : le rapport D48 marque `registry_smoke=UNVERIFIED` et `promotion_ready=false` ; la porte de non-régression compare au **LogReg CV de développement 0,36970357094266615**, pas à une évaluation de même périmètre ; la couverture fraude 0,961305 ne dépasse son plancher 0,96 que de 0,001305 et son IC contient ce plancher. D52 ne régularise pas l'alias `champion` déplacé le 27 novembre sans accord écrit. La promotion et son acceptation restent distinctes du livrable scientifique.
+Limites de validation encore visibles dans les sources mergées : le rapport D48 marque `registry_smoke=UNVERIFIED` et `promotion_ready=false` ; la porte de non-régression compare au **LogReg CV de développement 0,36970357094266615**, pas à une évaluation de même périmètre ; la couverture fraude 0,961305 ne dépasse son plancher 0,96 que de 0,001305 et son IC contient ce plancher. D52 ne régularise pas l'alias `champion` déplacé le 27 novembre sans accord écrit ; l'alias a été régularisé séparément le 21 décembre 2026 sur `fraud-detector/1` par décision de P1 (option a, D68). La promotion et son acceptation restent distinctes du livrable scientifique.
 
 Pour la transmission, consulter le [rapport D48](docs/d48_results.md), les [décisions D51/D52/D53](docs/decisions.md), le [handoff du benchmark](docs/handoff_issue22.md) et le [runbook de promotion/rollback](docs/model-promotion-runbook.md). Consulter également le [handoff D48](docs/handoff_d48.md) pour l'inventaire complet des empreintes et les points ouverts attribués (son acceptation finale reste distincte du livrable scientifique). D53 reste une proposition non implémentée et n'autorise aucune relance de D48.
 
@@ -210,7 +210,7 @@ The registered artifact is a `pyfunc` wrapper around `CalibratedPriorClassifier`
 
 ### 3.5 Metrics catalog
 
-`/metrics` is scraped from inside the cluster (`monitoring/prometheus.yml`) and is never routed by the gateway.
+`/metrics` is never routed by the gateway. In Docker Compose, Prometheus scrapes it through `monitoring/prometheus.yml`. In Kubernetes, `deploy/k8s/ml-service/servicemonitor.yaml` is prepared but still excluded from `deploy/k8s/ml-service/kustomization.yaml`, and the `monitoring` namespace is empty: no in-cluster Prometheus scrapes it today. The ServiceMonitors in `monitoring/k8s/servicemonitors.yaml` become active only once kube-prometheus-stack is installed.
 
 | Metric | Type | Labels | Purpose |
 |---|---|---|---|
@@ -244,7 +244,7 @@ The served version is **pinned in Git** (D20, §5.5): the promotion PR changes `
 
 ### 3.7 Governance: champion status and what is still open
 
-Two records are involved and they are not interchangeable: the **registry** says which version carries the `champion` alias, and the **written acceptance** says whether keeping it there is approved. `fraud-detector/1` carries `status=CHAMPION` and the `champion` alias; the alias was moved on 27 November without written agreement, and **D52 does not regularise it** — D52 is still a proposition, waiting for P1/P2 to accept it with the approvers' names, a date and an alert threshold. The [D48 report](docs/d48_results.md) records `registry_smoke=UNVERIFIED` and `promotion_ready=false`. An alias is evidence of what the registry serves, never evidence of an approval.
+Two records are involved and they are not interchangeable: the **registry** says which version carries the `champion` alias, and the **written acceptance** says whether keeping it there is approved. `fraud-detector/1` carries `status=CHAMPION` and the `champion` alias; the alias was moved on 27 November without written agreement. **D52 was accepted in writing on 21 December 2026 by P1 (Reda) and P2 (Basma)** with three alert thresholds (M−F automatic fraud-block gap > 5 pts; F/M blocked-legitimate ratio > 1.75; F/M review-rate ratio > 2) and monthly offline monitoring by P2 (dashboard by P5 subject to her agreement). **D52 does not regularise the `champion` alias**: promotion goes through the pipeline quality gates (#32) and is a separate decision. That separate decision was taken by P1 (Reda) on 21 December 2026 on #32: **D68** keeps `v1` and regularises the `champion` alias on it through the controlled promotion path (`register_champion --promote-version 1` with the D48 gate report, `evaluation_run_id` preserved), with no code, ConfigMap or rollout change; evidence is in [D68](docs/decisions.md#d68--régularisation-de-lalias-champion-sur-fraud-detector1) and its execution note. The [D48 report](docs/d48_results.md) records `registry_smoke=UNVERIFIED` and `promotion_ready=false`. An alias is evidence of what the registry serves, never evidence of an approval.
 
 | Decision | Effect |
 |---|---|
@@ -253,10 +253,10 @@ Two records are involved and they are not interchangeable: the **registry** says
 | **D46** | Internal chronological splits: 50/50 calibrator fit/selection, 50/25/25 conformal fit/α choice/evaluation |
 | **D48** | Authorises **one** second post-hoc, non-independent measurement of the frozen D44 candidate (bootstrap CIs and fairness audit missing on 10 November). One `completed` entry consumes it; no rerun under another reason or revision label |
 
-Passing the gates is necessary, not sufficient. Still open before the registry record can be called approved:
+Passing the gates is necessary, not sufficient. Status of the registry record and the remaining open items:
 
-- **D52 acceptance, in writing, by P1 and P2.** No numeric minimum group size and no binary fairness threshold is approved today; the proposed alert level (F/M auto-block gap > 5 points, review-rate ratio > 2) is a proposal, not a criterion.
-- **An explicit decision on `champion`.** Either keep `v1` under its known disparity — the automatic fraud-block rate is 94.42 % for F against 98.17 % for M, a 3.75-point gap, 95 % CI [2.19; 5.32] — or promote the challenger once it has passed the same gates and the same parity checks.
+- **Fairness acceptance (D52, accepted 21 December 2026).** P1 and P2 accepted the descriptive finding and conservation of the model with three alert thresholds recorded in [D52](docs/decisions.md#d52--équité--constat-conservation-du-modèle-surveillance) (M−F auto-block gap > 5 pts; F/M blocked-legitimate ratio > 1.75; F/M review-rate ratio > 2) and monitoring split (monthly audit P2; dashboard P5 subject to her agreement). No numeric minimum group size and no binary fairness threshold is approved.
+- **Decision on `champion` (D68, 21 December 2026).** P1 chose to keep `v1` under its known disparity — the automatic fraud-block rate is 94.42 % for F against 98.17 % for M, a 3.75-point gap, 95 % CI [2.19; 5.32] — and regularised the 27 November alias move through the controlled gate path on `v1` rather than promote the challenger. The regularisation ran at 18:27:41 UTC with the D48 gate report (`e500a674…`), preserved `evaluation_run_id=cbb1cf0f…`, and needed no rollout; it does not approve the MLOps handoff or close #32.
 - **One promotion exercised end to end through Git** (D20). The 27 November move was a manual registry operation, so the auto-opened PR, the `git revert` rollback and the post-rollout alias step have not been exercised on `fraud-detector` itself yet.
 - **`evaluation_run_id` written at promotion time.** `/api/v1/ml/performance` reads it from the version's tags; it is a tag, not a gate, so a promotion that skips it leaves the endpoint `unavailable` even though the model serves correctly.
 
@@ -264,10 +264,10 @@ The final test set is read by exactly one program (`evaluate_final_candidate.py`
 
 ### 3.8 Verified state
 
-- **Model registry.** `fraud-detector` version `1` — `status=CHAMPION`, alias `champion`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, `alpha=0.02`. Version `2` is `PROVISIONAL` without an alias (run `0f2903fdf8b14452b1ed4751d311c13d`) and version `3` is `PROVISIONAL` with `challenger` (run `0d0cb4391b514f5694a0dfb1fc95bf65`, no `evaluation_run_id`); the three share the same candidate digest, so the challenger differs from the champion by its provenance record, not by its weights.
+- **Model registry.** `fraud-detector` version `1` — `status=CHAMPION`, alias `champion`, run `f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`, 15 `viz/` artifacts, `source_model_sha256=aa1565ca…`, `alpha=0.02`. Version `2` is `PROVISIONAL` without an alias (run `0f2903fdf8b14452b1ed4751d311c13d`) and version `3` is `PROVISIONAL` with `challenger` (run `0d0cb4391b514f5694a0dfb1fc95bf65`, no `evaluation_run_id`); the three share the same candidate digest, so the challenger differs from the champion by its provenance record, not by its weights. On 21 December 2026 the `champion` alias on `v1` was removed and re-set through the controlled promotion path (D68), preserving `evaluation_run_id`; no rollout was needed.
 - **Serving.** `ml-service` runs 2/2 pods on `fraud-detector/1`: `/api/v1/ml/model` reports `version=1`, `algorithm=xgboost-calibrated`, `alpha=0.02`, `mode=real`, and `/api/v1/ml/performance` returns `status=ready` from run `7c4ef7e5ee714628867d62cbd8807b37` (the `5_evaluate` child of `cbb1cf0f…`): PR-AUC `0.8755` [0.8638; 0.8867], coverage `0.9796` legitimate / `0.9613` fraud, review rate `0.69 %`. The served version is pinned in Git (`MODEL_URI=models:/fraud-detector/1`, D20); the alias is registry metadata and never the serving reference.
 - **Parity.** The 100-case synthetic reference ([`reference_100_synthetic.json`](ml/tests/fixtures/reference_100_synthetic.json), `12657889…`) reproduces exactly from the registry artifact of version `3`: 0 mismatch, 34 `[0]`, 35 `[1]`, 31 `[]`. The same check is repeated on any version before it is served. It validates the serving contract, not performance or fairness.
-- **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58) and CI runs the suites on it; the cluster upgrade is applied with `kubectl apply -k deploy/k8s/ml`, and its Alembic step (`dc11669786a5` → `f4a9b2c7d1e6`) has no downgrade, which is why it is rehearsed on a dump and a PVC copy first.
+- **Tests and runtime.** `ml/tests` 571, `ml-service/tests` 39, `simulator/tests` 9 (live gateway submission, delayed chargeback feedback, token refresh, dry-run), `load-tests/tests` 13 + 9 Node contract tests, `ruff check` clean. The manifests pin MLflow `3.18.0` (D58), CI runs the suites on it, and the kind cluster was upgraded on 20 December 2026 (`v3.18.0-full` + `startupProbe`, Alembic `dc11669786a5` → `f4a9b2c7d1e6`, 73 s startup) from a fresh dump and PVC copy; the Alembic step has no downgrade, so rollback is restoring that backup.
 
 ## 4. DevOps
 
@@ -449,10 +449,24 @@ existantes des vérifications restant à confirmer avec l’équipe.
 
 
 ## 6. How to run
-_TODO_ — prerequisites: JDK 21, Docker, kind, kubectl.
+
+Prerequisites: JDK 21, Docker, kind and kubectl. From the repository root:
+
+- **Docker Compose:** `docker compose config --quiet && docker compose up -d` (API gateway on
+  `localhost:8080`, frontend and Prometheus included; see [docs/devops-setup.md](docs/devops-setup.md)).
+- **kind cluster:** `kind create cluster --name fintech --image kindest/node:v1.37.0 --config deploy/bootstrap/kind-config.yaml`, then install metrics-server and Traefik as described in
+  [docs/devops-setup.md](docs/devops-setup.md).
+- **Python suites:** `pytest ml/tests -v`, `cd ml-service && pytest -v`, `cd simulator && pytest -v`.
+- **Java services:** `cd services && ./mvnw verify` (JDK 21; use `./mvnw`, not bare `java`).
+- **MLflow 3.18 upgrade:** follow [deploy/k8s/ml/README.md](deploy/k8s/ml/README.md) — fresh schema dump and PVC copy first, the Alembic migration is forward-only.
 
 ## 7. Limits and future work
-_TODO_
+
+- **Governance.** D52 was accepted in writing on 21 December 2026 by P1 (Reda) and P2 (Basma) with three alert thresholds and monthly offline monitoring; no numeric minimum group size and no binary fairness threshold is approved. D52 itself did not approve the `champion` alias on `fraud-detector/1`, which was moved on 27 November without written agreement; the same day P1 decided (D68) to keep `v1` and regularised the alias on it through `register_champion --promote-version 1` with the D48 gates (report SHA-256 `e500a674…`), preserving `evaluation_run_id=cbb1cf0f…` and without rollout (evidence in [D68](docs/decisions.md#d68--régularisation-de-lalias-champion-sur-fraud-detector1)). An end-to-end promotion through Git (D20), including a production `git revert` rollback, has still not been exercised on `fraud-detector` (only the 21 November smoke rehearsal). The D48 report keeps `registry_smoke=UNVERIFIED` and `promotion_ready=false`.
+- **MLflow upgrade.** The kind cluster was migrated to `ghcr.io/mlflow/mlflow:v3.18.0-full` + `startupProbe` on 20 December 2026 (apply 20:17:31Z, Ready 20:18:44Z, 73 s startup; Alembic head `f4a9b2c7d1e6`; SQL counts, registry aliases and 170 artifact files unchanged). Rollback is restoring the schema dump and the 3.17.2 manifest (`~/mlflow-migration-20261220/`); the schema has no downgrade.
+- **Monitoring.** The `monitoring` namespace is empty in the cluster; ServiceMonitors exist in the repository but are not scraped there, so CPU throttling counters (`container_cpu_cfs_throttled_seconds_total`) are not available in-cluster.
+- **Capacity.** At 200 req/s, 2 replicas drop iterations; ≥ 3 replicas sustain the load with 0 % errors, 100 % checks and model p95 ≤ 22 ms. The HTTP p95 is not a stable single number on the shared 8-thread workstation (3 replicas gave 16.1 ms and 100.2 ms back-to-back), and the controlled 3-run matrix with warm-up, client CPU and throttling telemetry is not done.
+- **Simulator and fairness.** Chargeback labels populate production counters only after `FeedbackMatchingJob` matches them; replaying traffic is not an evaluation. The fairness results below are the D48 post-hoc measurement, not a new independent validation; any remediation must use new data under a pre-registered protocol.
 
 ## Limites éthiques et audit d'équité
 
@@ -478,27 +492,89 @@ comparaisons sont descriptives, sans verdict binaire d'équité ni retouche
 ultérieure du modèle. XGBoost reste provisoire, sans promotion automatique.
 
 <!-- BEGIN FAIRNESS RESULTS -->
-**Résultats réels en attente.** Aucun chiffre d'équité synthétique ne doit être
-présenté comme une mesure finale. Les artefacts réels doivent être fournis et vérifiés.
-
-Run MLflow : **à compléter**. D48 est une seconde mesure post hoc non indépendante.
+**D48 — seconde mesure post hoc, non indépendante.** Run MLflow de publication : `e0adc3e7bee847648199f57a5b15de41`. Alpha = 0,02 ; bootstrap transactionnel : 10 000 tirages, seed 42, IC percentile 95 %.
 
 | Attribut | Groupe | N | Fraudes | Légitimes | Fraudes bloquées [IC 95 %] | Fraudes interceptées [IC 95 %] | Légitimes bloqués [IC 95 %] | Revue [IC 95 %] |
 |---|---|---:|---:|---:|---|---|---|---|
-| Genre | F | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Genre | M | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 0–25 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 26–35 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 36–45 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 46–55 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 56–65 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
-| Âge | 66–120 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter |
+| Genre | F | 304 886 | 1164 | 303 722 | 94.42 % [93.04 % ; 95.71 %] | 95.96 % [94.77 % ; 97.08 %] | 1.60 % [1.55 % ; 1.64 %] | 0.84 % [0.80 % ; 0.87 %] |
+| Genre | M | 250 833 | 981 | 249 852 | 98.17 % [97.28 % ; 98.95 %] | 98.67 % [97.91 % ; 99.32 %] | 1.06 % [1.02 % ; 1.10 %] | 0.51 % [0.49 % ; 0.54 %] |
+| Âge | 0-25 | 54 029 | 220 | 53 809 | 98.64 % [96.86 % ; 100.00 %] | 98.64 % [96.86 % ; 100.00 %] | 1.78 % [1.67 % ; 1.89 %] | 0.79 % [0.71 % ; 0.86 %] |
+| Âge | 26-35 | 122 790 | 410 | 122 380 | 94.39 % [92.01 % ; 96.53 %] | 95.12 % [92.88 % ; 97.12 %] | 1.46 % [1.40 % ; 1.53 %] | 0.70 % [0.66 % ; 0.75 %] |
+| Âge | 36-45 | 116 926 | 364 | 116 562 | 96.70 % [94.72 % ; 98.37 %] | 97.80 % [96.12 % ; 99.17 %] | 1.34 % [1.28 % ; 1.41 %] | 0.69 % [0.65 % ; 0.74 %] |
+| Âge | 46-55 | 109 372 | 424 | 108 948 | 95.28 % [93.23 % ; 97.22 %] | 96.93 % [95.22 % ; 98.47 %] | 1.47 % [1.40 % ; 1.55 %] | 0.75 % [0.70 % ; 0.80 %] |
+| Âge | 56-65 | 69 615 | 341 | 69 274 | 95.60 % [93.31 % ; 97.67 %] | 97.07 % [95.15 % ; 98.75 %] | 1.00 % [0.93 % ; 1.08 %] | 0.57 % [0.52 % ; 0.63 %] |
+| Âge | 66-120 | 82 987 | 386 | 82 601 | 97.41 % [95.70 % ; 98.90 %] | 98.45 % [97.11 % ; 99.51 %] | 1.08 % [1.01 % ; 1.15 %] | 0.63 % [0.58 % ; 0.68 %] |
 
-| Comparaison | Métrique | Écart absolu | IC 95 % | Réplications valides |
-|---|---|---|---|---|
-| Groupes à compléter | À compléter | À compléter | À compléter | À compléter |
+Les écarts ci-dessous sont absolus, en points de pourcentage ; IC percentile 95 %, sans correction des comparaisons multiples.
 
-Signaler les valeurs indéfinies et petits effectifs ; ne tirer aucun verdict binaire.
+| Attribut | Groupes | Métrique | Écart absolu [IC 95 %] | Réplications valides |
+|---|---|---|---|---:|
+| Genre | F / M | Fraudes bloquées | 3.75 pp [2.19 pp ; 5.32 pp] | 10000 / 10000 |
+| Genre | F / M | Fraudes interceptées | 2.71 pp [1.37 pp ; 4.08 pp] | 10000 / 10000 |
+| Genre | F / M | Légitimes bloqués | 0.53 pp [0.47 pp ; 0.59 pp] | 10000 / 10000 |
+| Genre | F / M | Revue | 0.32 pp [0.28 pp ; 0.36 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Fraudes bloquées | 4.25 pp [1.54 pp ; 6.98 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Fraudes interceptées | 3.51 pp [0.89 pp ; 6.14 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Légitimes bloqués | 0.31 pp [0.18 pp ; 0.44 pp] | 10000 / 10000 |
+| Âge | 0-25 / 26-35 | Revue | 0.08 pp [0.01 pp ; 0.17 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Fraudes bloquées | 1.93 pp [0.15 pp ; 4.34 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Fraudes interceptées | 0.83 pp [0.05 pp ; 2.99 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Légitimes bloqués | 0.43 pp [0.31 pp ; 0.57 pp] | 10000 / 10000 |
+| Âge | 0-25 / 36-45 | Revue | 0.10 pp [0.01 pp ; 0.18 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Fraudes bloquées | 3.35 pp [0.89 pp ; 5.84 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Fraudes interceptées | 1.70 pp [0.11 pp ; 3.88 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Légitimes bloqués | 0.30 pp [0.17 pp ; 0.44 pp] | 10000 / 10000 |
+| Âge | 0-25 / 46-55 | Revue | 0.04 pp [0.00 pp ; 0.13 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Fraudes bloquées | 3.04 pp [0.41 pp ; 5.69 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Fraudes interceptées | 1.57 pp [0.10 pp ; 3.94 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Légitimes bloqués | 0.77 pp [0.64 pp ; 0.91 pp] | 10000 / 10000 |
+| Âge | 0-25 / 56-65 | Revue | 0.22 pp [0.12 pp ; 0.31 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Fraudes bloquées | 1.23 pp [0.07 pp ; 3.41 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Fraudes interceptées | 0.19 pp [0.04 pp ; 2.26 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Légitimes bloqués | 0.70 pp [0.57 pp ; 0.83 pp] | 10000 / 10000 |
+| Âge | 0-25 / 66-120 | Revue | 0.16 pp [0.07 pp ; 0.25 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Fraudes bloquées | 2.31 pp [0.15 pp ; 5.22 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Fraudes interceptées | 2.68 pp [0.34 pp ; 5.33 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Légitimes bloqués | 0.12 pp [0.03 pp ; 0.22 pp] | 10000 / 10000 |
+| Âge | 26-35 / 36-45 | Revue | 0.01 pp [0.00 pp ; 0.08 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Fraudes bloquées | 0.89 pp [0.06 pp ; 3.96 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Fraudes interceptées | 1.81 pp [0.09 pp ; 4.57 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Légitimes bloqués | 0.01 pp [0.00 pp ; 0.11 pp] | 10000 / 10000 |
+| Âge | 26-35 / 46-55 | Revue | 0.04 pp [0.00 pp ; 0.11 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Fraudes bloquées | 1.21 pp [0.07 pp ; 4.33 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Fraudes interceptées | 1.95 pp [0.12 pp ; 4.77 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Légitimes bloqués | 0.46 pp [0.36 pp ; 0.56 pp] | 10000 / 10000 |
+| Âge | 26-35 / 56-65 | Revue | 0.13 pp [0.06 pp ; 0.21 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Fraudes bloquées | 3.02 pp [0.40 pp ; 5.82 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Fraudes interceptées | 3.32 pp [0.92 pp ; 5.85 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Légitimes bloqués | 0.38 pp [0.29 pp ; 0.48 pp] | 10000 / 10000 |
+| Âge | 26-35 / 66-120 | Revue | 0.07 pp [0.01 pp ; 0.14 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Fraudes bloquées | 1.42 pp [0.07 pp ; 4.09 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Fraudes interceptées | 0.87 pp [0.04 pp ; 3.08 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Légitimes bloqués | 0.13 pp [0.04 pp ; 0.23 pp] | 10000 / 10000 |
+| Âge | 36-45 / 46-55 | Revue | 0.06 pp [0.00 pp ; 0.13 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Fraudes bloquées | 1.10 pp [0.06 pp ; 3.96 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Fraudes interceptées | 0.73 pp [0.04 pp ; 3.12 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Légitimes bloqués | 0.34 pp [0.24 pp ; 0.43 pp] | 10000 / 10000 |
+| Âge | 36-45 / 56-65 | Revue | 0.12 pp [0.05 pp ; 0.19 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Fraudes bloquées | 0.71 pp [0.05 pp ; 3.22 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Fraudes interceptées | 0.64 pp [0.04 pp ; 2.67 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Légitimes bloqués | 0.26 pp [0.16 pp ; 0.36 pp] | 10000 / 10000 |
+| Âge | 36-45 / 66-120 | Revue | 0.06 pp [0.00 pp ; 0.13 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Fraudes bloquées | 0.32 pp [0.05 pp ; 3.40 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Fraudes interceptées | 0.13 pp [0.04 pp ; 2.76 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Légitimes bloqués | 0.47 pp [0.37 pp ; 0.57 pp] | 10000 / 10000 |
+| Âge | 46-55 / 56-65 | Revue | 0.18 pp [0.10 pp ; 0.25 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Fraudes bloquées | 2.13 pp [0.15 pp ; 4.69 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Fraudes interceptées | 1.51 pp [0.09 pp ; 3.55 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Légitimes bloqués | 0.39 pp [0.29 pp ; 0.49 pp] | 10000 / 10000 |
+| Âge | 46-55 / 66-120 | Revue | 0.12 pp [0.04 pp ; 0.19 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Fraudes bloquées | 1.81 pp [0.09 pp ; 4.55 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Fraudes interceptées | 1.38 pp [0.07 pp ; 3.64 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Légitimes bloqués | 0.08 pp [0.00 pp ; 0.18 pp] | 10000 / 10000 |
+| Âge | 56-65 / 66-120 | Revue | 0.06 pp [0.00 pp ; 0.14 pp] | 10000 / 10000 |
+
+Les effectifs de fraudes varient de 220 à 424 selon la tranche d’âge. Une borne d’IC atteint 100 % pour le blocage des 0–25 ans ; un faible effectif ou un IC large ne démontre pas l’absence de disparité. Aucun seuil numérique minimal ni verdict binaire d’équité ne sont fixés. Les métriques indéfinies seraient affichées `N/A (undefined)` ; les valeurs de ce tableau sont définies. Les IC supposent des transactions indépendantes malgré les cartes répétées. Aucune promotion automatique ni retouche du modèle.
 <!-- END FAIRNESS RESULTS -->
 
 `evaluate_final_candidate.py` reste le seul lecteur et exécuteur de

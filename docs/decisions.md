@@ -60,7 +60,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D50 | 2026-11-22 | customer-service loads the Sparkov cardholders at startup from the raw CSV files named in `CUSTOMER_SEED_PATH` (one customer per `cc_num`, customer columns only, never `is_fraud`), computing the HMAC fingerprint with `CARD_HMAC_KEY`. It runs only when the table is empty, in one transaction, with `ON CONFLICT DO NOTHING`, before readiness. The card-number pattern is widened to 11–19 digits in the customer and transaction contracts | Flyway SQL data migration; admin CSV import endpoint; one-shot K8s Job | A SQL migration cannot compute the HMAC without the key, and committing card numbers or a key-dependent seed is out of the question. An import endpoint needs a manual step after every fresh deploy. A Job adds a manifest for the same result. Sparkov has 11-digit card numbers, which the old 12–19 pattern rejected |
 | D48 | 2026-11-12 | **Post hoc**, accord écrit d’Omar transmis par Basma : accord conditionnel pour une seule seconde mesure du candidat D44 figé : aucune exécution avant merge des correctifs, CI verte et intégration de l’option B. Seule la CLI `evaluate_final_candidate.py` lit la source finale ; le Job consomme ses artefacts vérifiés | Réévaluer avec réglage du modèle ; deux lecteurs officiels du jeu final ; relances par simple changement de motif | Compléter les IC bootstrap et l’audit d’équité absents le 10 novembre, sans nouvelle sélection ni promotion. Seconde mesure post hoc, non indépendante ; conditions détaillées ci-dessous |
 | D51 | 2026-11-22 | Reprise `--resume` d'une exécution D48 interrompue après `predictions_saved` : métriques et IC reconstruits depuis `predictions.csv` vérifié, manifeste complété, `completed` enregistré avec le même `launch_id`, sans relire le jeu final | Relancer la mesure (seconde lecture) ; éditer le journal ; laisser la réservation bloquer D48 | La source finale reste lue une seule fois ; le protocole approuvé est inchangé |
-| D52 | 2026-11-28 | **Constat d'équité D48 documenté et modèle conservé** : les écarts mesurés (blocage automatique F 94,42 % vs M 98,17 % ; légitimes bloqués 1,60 % vs 1,06 % ; revue 0,84 % vs 0,51 % ; 7 506 légitimes bloqués pour 2 062 fraudes, précision 21,55 % ; 60 fraudes approuvées automatiquement, 2,80 %) sont publiés tels quels, sans réglage post-mesure. La future évaluation indépendante utilisera des **données nouvelles** (trafic de production avec étiquettes de chargeback, D19, ou jeu acquis séparément), avec protocole pré-enregistré avant toute remédiation, développée sur le développement uniquement | Régler les seuils sur le test final ; réutiliser `fraudTest.csv` pour valider la remédiation ; retirer les attributs | Le test final a été lu deux fois (10 novembre et D48) et aucun bloc n'en reste inutilisé ; toute remédiation validée sur ce même jeu serait circulaire. Le constat reste descriptif : causes non établies, indépendance des transactions supposée, comparaisons d'âge exploratoires |
+| D52 | 2026-11-28 | **Constat d'équité D48 documenté et modèle conservé** : les écarts mesurés (blocage automatique F 94,42 % vs M 98,17 % ; légitimes bloqués 1,60 % vs 1,06 % ; revue 0,84 % vs 0,51 % ; 7 506 légitimes bloqués pour 2 062 fraudes, précision 21,55 % ; 60 fraudes approuvées automatiquement, 2,80 %) sont publiés tels quels, sans réglage post-mesure. La future évaluation indépendante utilisera des **données nouvelles** (trafic de production avec étiquettes de chargeback, D19, ou jeu acquis séparément), avec protocole pré-enregistré avant toute remédiation, développée sur le développement uniquement | Régler les seuils sur le test final ; réutiliser `fraudTest.csv` pour valider la remédiation ; retirer les attributs | Le test final a été lu deux fois (10 novembre et D48) et aucun bloc n'en reste inutilisé ; toute remédiation validée sur ce même jeu serait circulaire. Le constat reste descriptif : causes non établies, indépendance des transactions supposée, comparaisons d'âge exploratoires. **Acceptée le 21/12/2026 par P1 (Reda) et P2 (Basma)** : trois seuils d'alerte (M−F > 5 pts ; F/M légitimes bloqués > 1,75 ; F/M revue > 2), surveillance P2/P5 ; ne régularise pas l'alias `champion` |
 | D53 | 2026-11-28 | **Dérogation unique** pour une nouvelle tentative après interruption : document signé ciblant un `launch_id`, l'état constaté et les empreintes modèle/source/protocole/journal ; consommée sous `journal_lock` (clôture `failed` si nécessaire, puis réservation avec `supersedes`), compteur dans le journal, rejeu impossible. Garde renforcée : toute tentative D48 antérieure bloque, `completed` refuse toujours | Contourner le blocage par un nouveau `decision_id` ; expiration automatique ; réutiliser la dérogation | Préserve la lecture unique et l'immutabilité du journal ; une interruption entre `failed` et `reserved` reste bloquante et exige une nouvelle revue. Proposée, non implémentée |
 | D54 | 2026-11-29 | transaction-service resolves the card (`POST /internal/customers/lookup`) **before** saving the transaction: 500 ms timeout, no retry, no circuit breaker. Unknown card → `422`; customer-service down → `503` and nothing is stored, the caller retries with the same `transNum`. Results are cached in memory (Caffeine, 10 min, 100k entries), keyed by SHA-256 of the card number, never the number itself; failures are not cached | Insert `EN_ATTENTE` first and resolve later; make `customer_id` nullable; cache keyed by the raw card number | `customer_id` and `card_last4` are `NOT NULL` and the decision needs the customer, so a row without them is useless. A `503` is safe because the POST is idempotent. A card always belongs to the same customer, so caching is correct; the raw number must not sit in a heap dump as a map key |
 | D55 | 2026-11-29 | Calls to `/internal/**` forward the caller's JWT (D33, D34). Outside a request (the re-evaluation job) transaction-service uses its own SIMULATEUR service account (`TX_SERVICE_USERNAME` / `TX_SERVICE_PASSWORD`, Sealed Secret), logs in through `POST /api/v1/auth/login` on auth-service and reuses the token until 1 min before `exp` | Open `/internal/**` without a token and rely on the NetworkPolicy only; store the caller's token with the transaction | Keeps the defence in depth of D6. A stored token expires after 15 min, so a transaction pending longer could never be re-evaluated. One more service account, created by an ADMIN like the simulator's (D47) |
@@ -76,7 +76,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D63 | 2026-12-11 | notification-service re-broadcasts a stored notification on the `notifications.live` fanout **directly with `RabbitTemplate`, after the commit**, not through an outbox. A failed live publish is logged and counted (`notification_live_publish_failures_total`), never thrown. No `Last-Event-ID` replay: on reconnect the browser reloads `GET /api/v1/notifications` | Outbox table in the `notification` schema; publish inside the transaction; replay missed events from `Last-Event-ID` | The live copy is not a domain event: the notification is already stored, and a lost push only delays it until the next list reload. An outbox would add a table, a relay and a purge for no durability gain. Throwing would retry an event `processed_events` already marks as done, so the retry would be skipped anyway |
 | D64 | 2026-12-11 | Each notification-service replica binds to `notifications.live` with a Spring `AnonymousQueue` (`notification.live.<random>`, non-durable, exclusive, auto-delete, name chosen by the client). SSE: `event: notification`, `id`, JSON `data`; `: ping` every 15 s; 30 min emitter timeout; every stream completed on shutdown | Server-named queue (`""`); durable per-replica queue | Spring re-declares a client-named anonymous queue under the same name when the connection recovers, which a server-named queue does not do reliably. A durable queue per pod would outlive the pod and pile up messages nobody reads. Completing the streams on `ContextClosedEvent` keeps graceful shutdown (20 s) from waiting on open SSE connections |
 | D67 | 2026-12-19 | `POST /api/v1/risk/feedback` only stores the label (first one wins). `FeedbackMatchingJob` (every 5 s, every replica) matches it with the assessment and with the analyst decision, claiming rows with `UPDATE … RETURNING` + `SKIP LOCKED`, then increments the counters after the commit. Adds `risk_conformal_evaluated_total{truth}` as the coverage denominator. `labelledAt` is the matching time, not the reception time. In monitoring, positive = `BLOQUER`, and ratios have no value without labels | Match inside the request and in `AssessmentService`/`ReviewService`; coverage over `risk_feedback_total` (§5.9) | Label, assessment and decision arrive in any order, and two concurrent transactions would miss each other; the decision path stays untouched. Decisions made without the model have no prediction set and would lower coverage. A `since` pull would miss a label matched late |
-| D68 | 2026-12-21 | `GET /api/v1/risk/stats` counts the **automatic** decision of each assessment by `assessedAt` (`from` inclusive, `to` exclusive, both optional; `from` ≥ `to` is `400`). A REVUE stays in `review` after the analyst decides. Rates are fractions of `total`, 0 when it is 0. `openReviews` is the queue now, not filtered by the period. One JPQL aggregate on `AssessmentRepository` plus `ReviewRepository.countByStatus`. Delivered during the freeze as a contract fix: the endpoint was in the v1 contract but never implemented | Count final statuses after review; filter `openReviews` by period; null rates on an empty period | It measures what the policy decided, which is what the dashboard compares with the model; final statuses are already in `GET /api/v1/transactions?status=`. The dashboard shows the queue as it is now. A number is simpler for the frontend than a null |
+| D68 | 2026-12-21 | **Régularisation de l'alias `champion` sur `fraud-detector/1`** (option a de P1 dans #32) : retrait de l'alias sur v1 puis `register_champion --promote-version 1 --model-name fraud-detector --gates /home/omar/d48/quality-gates.json --evaluation-run-id cbb1cf0f1ca341b6baa59e73d80df489`, sans changement de code ni de ConfigMap. v1 est la version mesurée par D48 (`model_uri=models:/fraud-detector/1`) et déjà servie (D20) ; les trois versions partagent l'empreinte `aa1565caf7fed3af833a5613fd76416b6489c9a9f31ee8c523d65e5d9113da33` | Promouvoir v2/v3 (même empreinte, changement de ConfigMap et rollout inutiles) ; relâcher le contrôle de provenance (option b) | D48 et les pods servent déjà v1 ; la régularisation passe par le contrôle de provenance intact et laisse l'alias, `status=CHAMPION` et `evaluation_run_id` sur v1. Preuves dans la section D68 ci-dessous. Ne clôt pas #32 et ne remplace pas une promotion/rollback Git de bout en bout |
 
 
 ## D48 — autorisation conditionnelle de seconde mesure
@@ -177,8 +177,8 @@ réécrire.
 
 ## D52 — Équité : constat, conservation du modèle, surveillance
 
-Décision du **28 novembre 2026**, après l'audit d'équité de D48. Proposition
-soumise à la validation de P1 (Reda) et de P2 (Basma).
+Décision du **28 novembre 2026**, après l'audit d'équité de D48. Acceptée par
+P1 (Reda) et P2 (Basma) le **21 décembre 2026**.
 
 **Constat (descriptif, test final, IC 95 %, 10 000 tirages).**
 
@@ -208,22 +208,42 @@ chargeback (D19), ou un jeu acquis séparément — avec un protocole pré-enreg
 uniquement sur le développement ; aucun chiffre du test final ne sert à la
 valider.
 
-**Statut : proposition, en attente de validation.** Aucun accord écrit n'est
-consigné à ce jour. La date et les références des accords P1 (Reda) et P2
-(Basma) seront ajoutées ici dès qu'elles existeront ; tant qu'elles manquent, la
-mention reste « en attente de validation ».
+**Statut : acceptée le 21 décembre 2026 par P1 (Reda, @reda253) et P2 (Basma,
+@Basmaabis).** Acceptation de P1 publiée dans #32 le 21 décembre 2026 ; accord
+de P2 confirmé le même jour par message privé, en complément de sa confirmation
+du constat publiée dans #32. Sont acceptés : le constat descriptif, la
+conservation du modèle actuel sans réglage post-mesure, et l'évaluation future
+uniquement sur données nouvelles avec protocole pré-enregistré. Aucun seuil
+binaire d'équité ni effectif minimal par groupe n'est approuvé.
 
-**Acceptation et surveillance (proposées).** Acceptation de l'écart F/M en
-l'état par P1 (Reda) et P2 (Basma). Surveillance : audit hors ligne mensuel
-(`ml.fairness.audit` sur les prédictions sauvegardées) lu par P2, et tableau de
-bord agrégé par P5 (Hakima). Seuil d'alerte **proposé**, à fixer par l'équipe :
-écart de blocage automatique F/M supérieur à 5 points, ou rapport de taux de
-revue supérieur à 2.
+**Seuils d'alerte retenus** (calculés à chaque audit, comparés aux valeurs
+actuelles ; tous au-dessus des valeurs actuelles, ils signalent une dégradation
+et non l'état présent) :
 
-**Portée.** Conserver le candidat sans réglage ne vaut **ni approbation de
-l'alias `champion` existant, ni clôture de #32**. La promotion est traitée
-séparément : l'alias a été déplacé le 27 novembre sans accord écrit, et D52 ne
-régularise pas cet état.
+| Indicateur | Valeur actuelle | Seuil d'alerte |
+|---|---:|---:|
+| Écart de blocage automatique des fraudes, M − F | 3,75 pts | > 5 pts |
+| Rapport F/M des légitimes bloqués | 1,51 | > 1,75 |
+| Rapport F/M des taux de revue | 1,65 | > 2 |
+
+**Surveillance.** Audit hors ligne mensuel (`ml.fairness.audit` sur les
+prédictions sauvegardées) lu par P2 (Basma) ; tableau de bord agrégé par P5
+(Hakima), sous réserve de son accord. Un audit dont le volume par groupe est
+trop faible pour un IC exploitable est signalé comme non concluant, pas comme
+une alerte. Si un seuil est franchi : Basma ouvre une issue avec les chiffres et
+leurs IC ; décision d'équipe sous une semaine. Une éventuelle remédiation se
+développe uniquement sur les données de développement et s'évalue sur les
+nouvelles données étiquetées, jamais sur `fraudTest.csv`.
+
+**Portée.** L'acceptation de D52 débloque le travail sur #32. Conserver le
+candidat sans réglage ne vaut **ni approbation de l'alias `champion` existant,
+ni clôture de #32**. La promotion est traitée séparément : l'alias a été déplacé
+le 27 novembre sans accord écrit, et D52 ne régularise pas cet état ; la
+promotion passe par les quality gates du pipeline (#32) et D20 reste la
+référence pour la version servie. Le 21 décembre 2026, l'alias `champion` a été
+régularisé sur `fraud-detector/1` par décision séparée de P1 (option a, D68),
+via le contrôle de provenance intact et les gates D48, sans changement de
+ConfigMap ni rollout.
 
 Limite technique : le service n'expose pas de dimension genre ou tranche d'âge
 dans Prometheus (`ml_predictions_total{model_version,prediction_set}`). La
@@ -362,3 +382,70 @@ This implementation clarification remains subject to the team/CODEOWNER review
 of PR152; it does not authorize environment settings, production activation,
 shared deployment or an exception to D20/D52. Rollback stays disabled until an
 administrator approves and configures all fail-closed activation prerequisites.
+
+## Exécution de D58 — migration MLflow 3.18.0 (20 décembre 2026)
+
+Fenêtre exécutée sur le cluster kind `fintech` le 20 décembre 2026 après
+sauvegarde fraîche (`pg_dump -n mlflow`, archive du PVC `mlflow-artifacts`,
+manifeste 3.17.2 de retour arrière, `SHA256SUMS` dans
+`~/mlflow-migration-20261220/`). L'image `ghcr.io/mlflow/mlflow:v3.18.0-full`
+et le `startupProbe` ont été appliqués en un seul rollout `Recreate`
+(`kubectl apply -k deploy/k8s/ml`, 20:17:31Z → Ready 20:18:44Z, **73 s**).
+Alembic `dc11669786a5` → `f4a9b2c7d1e6` ; comptes SQL inchangés (6 expériences,
+32 runs, 313 métriques, 77 paramètres, 433 tags, 2 modèles, 6 versions, 79 tags
+de version), registre identique (alias `champion=1`, `challenger=3`), 170
+fichiers d'artefacts, `/health` 200 et endpoints `ml-service` inchangés
+(`fraud-detector` version 1, `/performance` `ready`, `/viz/pca` 200,
+`ml_model_info{version="1"} 1.0`). Le schéma n'a pas de downgrade : le retour
+arrière est la restauration du dump et le retour à l'image 3.17.2. Preuves :
+`~/mlflow-migration-20261220/` (`migrate-run.log`, `startup.log`,
+`sql-after.txt`, `registry-after.json`). Responsable : P3 (Omar), avec P4 pour
+la fenêtre et le redéploiement.
+
+## D68 — Régularisation de l'alias champion sur fraud-detector/1
+
+Décision de P1 (Reda) publiée dans #32 le 21 décembre 2026 à 18:16 UTC (option
+a) : conserver `fraud-detector/1` comme version mesurée et servie, et
+régulariser l'alias `champion` déplacé manuellement le 27 novembre 2026. Les
+trois versions portent la même empreinte candidat (`aa1565ca…`) ; promouvoir
+v2 ou v3 n'apporterait rien et imposerait un changement de ConfigMap et un
+rollout (D20). L'option (b), relâcher le contrôle de provenance, est refusée.
+
+**Séquence exécutée** sur le cluster kind `fintech` (MLflow 3.18.0), le
+21 décembre 2026 à 18:27:41 UTC :
+
+1. État avant : alias `champion -> 1`, `challenger -> 3` ; v1
+   `status=CHAMPION`, `evaluation_run_id=cbb1cf0f1ca341b6baa59e73d80df489`,
+   run `f20ac523af6745c1bc1a3bfbbc81d07c` ; v2 et v3 `PROVISIONAL`.
+2. Retrait de l'alias `champion` de v1
+   (`MlflowClient.delete_registered_model_alias`).
+3. `python -m ml.scripts.register_champion --promote-version 1 --model-name
+   fraud-detector --gates /home/omar/d48/quality-gates.json
+   --evaluation-run-id cbb1cf0f1ca341b6baa59e73d80df489` : le contrôle de
+   provenance (`model_uri=models:/fraud-detector/1` du run parent D48) passe ;
+   l'alias est reposé, `status=CHAMPION` et `evaluation_run_id` conservé.
+4. État après : identique à l'état avant (`champion -> 1`, `challenger -> 3`),
+   `promoted_at=2026-12-21T18:27:41.188791+00:00`. Aucun changement de code, de
+   ConfigMap ou de pod : aucun rollout n'a été effectué.
+
+**Preuves (§6 du runbook).** Rapport de portes
+`/home/omar/d48/quality-gates.json`, SHA-256
+`e500a674608ecb70f5791e34cc83b907a38ce35aba1c2704fd9d179a55f6d51d` ; six portes
+`gate_non_regression`, `gate_coverage`, `gate_coverage_legit`,
+`gate_coverage_fraud`, `gate_review_rate`, `gate_latency` toutes `true` ; runs
+parent D48 `7438630f60fc4ba78460aecdf0410a8d`, `6_quality_gates`
+`584ff8d2fe014a24910808e066051797`, enregistrement v1
+`f20ac523af6745c1bc1a3bfbbc81d07c`, `evaluation_run_id`
+`cbb1cf0f1ca341b6baa59e73d80df489` (enfant `5_evaluate`
+`7c4ef7e5ee714628867d62cbd8807b37`, inchangé). Après l'opération,
+`/api/v1/ml/model` répond toujours `version=1`, `mode=real`, `alpha=0.02`
+(`algorithm=xgboost-calibrated`) et `/api/v1/ml/performance` reste
+`status=ready` pour le run `7c4ef7e5ee714628867d62cbd8807b37`.
+
+**Portée.** Cette décision régularise l'alias sur v1 ; elle ne clôt pas #32,
+ne vaut pas approbation du handoff MLOps ni promotion du challenger, et ne
+remplace pas une promotion/rollback de bout en bout par Git (D20, `git revert`
++ rollout), jamais exercée sur `fraud-detector` (seule la répétition à blanc du
+21 novembre 2026 existe). Le rapport D48 reste `registry_smoke=UNVERIFIED` et
+`promotion_ready=false` (artefact historique non réécrit). Responsable : P3
+(Omar) pour l'exécution, P1 (Reda) pour la décision.
