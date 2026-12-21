@@ -33,9 +33,10 @@ deployment/ml-service` est obligatoire et `ml_model_info` est la preuve.
   3.17 de retour arrière, `SHA256SUMS`, journaux de vérification). Retour
   arrière = restauration du dump + réapplication du manifeste 3.17.2 (pas de
   downgrade Alembic).
-- **Promotion v4** : conditionnée à l'acceptation écrite de D52 (P1/P2) et à une
-  URI épinglée `models:/fraud-detector/4` ; le rollback de production n'a jamais
-  été exercé sur `fraud-detector`.
+- **Promotion v4** : D52 a été acceptée le 21/12/2026 par P1 (Reda) et P2
+  (Basma), mais elle ne régularise pas l'alias `champion` et la promotion passe
+  par les quality gates de #32 (URI épinglée `models:/fraud-detector/<n>`). Le
+  rollback de production n'a jamais été exercé sur `fraud-detector`.
 - **Dimensionnement / monitoring (P4)** : aucune modification de `minReplicas`,
   `maxReplicas`, limites CPU ou HPA n'est demandée par ce handoff. Le namespace
   `monitoring` est vide ; les ServiceMonitors ne sont actifs qu'après installation

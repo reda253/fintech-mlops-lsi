@@ -60,7 +60,7 @@ Rule (§10.7): **every new architecture decision is added here**, in the PR that
 | D50 | 2026-11-22 | customer-service loads the Sparkov cardholders at startup from the raw CSV files named in `CUSTOMER_SEED_PATH` (one customer per `cc_num`, customer columns only, never `is_fraud`), computing the HMAC fingerprint with `CARD_HMAC_KEY`. It runs only when the table is empty, in one transaction, with `ON CONFLICT DO NOTHING`, before readiness. The card-number pattern is widened to 11–19 digits in the customer and transaction contracts | Flyway SQL data migration; admin CSV import endpoint; one-shot K8s Job | A SQL migration cannot compute the HMAC without the key, and committing card numbers or a key-dependent seed is out of the question. An import endpoint needs a manual step after every fresh deploy. A Job adds a manifest for the same result. Sparkov has 11-digit card numbers, which the old 12–19 pattern rejected |
 | D48 | 2026-11-12 | **Post hoc**, accord écrit d’Omar transmis par Basma : accord conditionnel pour une seule seconde mesure du candidat D44 figé : aucune exécution avant merge des correctifs, CI verte et intégration de l’option B. Seule la CLI `evaluate_final_candidate.py` lit la source finale ; le Job consomme ses artefacts vérifiés | Réévaluer avec réglage du modèle ; deux lecteurs officiels du jeu final ; relances par simple changement de motif | Compléter les IC bootstrap et l’audit d’équité absents le 10 novembre, sans nouvelle sélection ni promotion. Seconde mesure post hoc, non indépendante ; conditions détaillées ci-dessous |
 | D51 | 2026-11-22 | Reprise `--resume` d'une exécution D48 interrompue après `predictions_saved` : métriques et IC reconstruits depuis `predictions.csv` vérifié, manifeste complété, `completed` enregistré avec le même `launch_id`, sans relire le jeu final | Relancer la mesure (seconde lecture) ; éditer le journal ; laisser la réservation bloquer D48 | La source finale reste lue une seule fois ; le protocole approuvé est inchangé |
-| D52 | 2026-11-28 | **Constat d'équité D48 documenté et modèle conservé** : les écarts mesurés (blocage automatique F 94,42 % vs M 98,17 % ; légitimes bloqués 1,60 % vs 1,06 % ; revue 0,84 % vs 0,51 % ; 7 506 légitimes bloqués pour 2 062 fraudes, précision 21,55 % ; 60 fraudes approuvées automatiquement, 2,80 %) sont publiés tels quels, sans réglage post-mesure. La future évaluation indépendante utilisera des **données nouvelles** (trafic de production avec étiquettes de chargeback, D19, ou jeu acquis séparément), avec protocole pré-enregistré avant toute remédiation, développée sur le développement uniquement | Régler les seuils sur le test final ; réutiliser `fraudTest.csv` pour valider la remédiation ; retirer les attributs | Le test final a été lu deux fois (10 novembre et D48) et aucun bloc n'en reste inutilisé ; toute remédiation validée sur ce même jeu serait circulaire. Le constat reste descriptif : causes non établies, indépendance des transactions supposée, comparaisons d'âge exploratoires |
+| D52 | 2026-11-28 | **Constat d'équité D48 documenté et modèle conservé** : les écarts mesurés (blocage automatique F 94,42 % vs M 98,17 % ; légitimes bloqués 1,60 % vs 1,06 % ; revue 0,84 % vs 0,51 % ; 7 506 légitimes bloqués pour 2 062 fraudes, précision 21,55 % ; 60 fraudes approuvées automatiquement, 2,80 %) sont publiés tels quels, sans réglage post-mesure. La future évaluation indépendante utilisera des **données nouvelles** (trafic de production avec étiquettes de chargeback, D19, ou jeu acquis séparément), avec protocole pré-enregistré avant toute remédiation, développée sur le développement uniquement | Régler les seuils sur le test final ; réutiliser `fraudTest.csv` pour valider la remédiation ; retirer les attributs | Le test final a été lu deux fois (10 novembre et D48) et aucun bloc n'en reste inutilisé ; toute remédiation validée sur ce même jeu serait circulaire. Le constat reste descriptif : causes non établies, indépendance des transactions supposée, comparaisons d'âge exploratoires. **Acceptée le 21/12/2026 par P1 (Reda) et P2 (Basma)** : trois seuils d'alerte (M−F > 5 pts ; F/M légitimes bloqués > 1,75 ; F/M revue > 2), surveillance P2/P5 ; ne régularise pas l'alias `champion` |
 | D53 | 2026-11-28 | **Dérogation unique** pour une nouvelle tentative après interruption : document signé ciblant un `launch_id`, l'état constaté et les empreintes modèle/source/protocole/journal ; consommée sous `journal_lock` (clôture `failed` si nécessaire, puis réservation avec `supersedes`), compteur dans le journal, rejeu impossible. Garde renforcée : toute tentative D48 antérieure bloque, `completed` refuse toujours | Contourner le blocage par un nouveau `decision_id` ; expiration automatique ; réutiliser la dérogation | Préserve la lecture unique et l'immutabilité du journal ; une interruption entre `failed` et `reserved` reste bloquante et exige une nouvelle revue. Proposée, non implémentée |
 | D54 | 2026-11-29 | transaction-service resolves the card (`POST /internal/customers/lookup`) **before** saving the transaction: 500 ms timeout, no retry, no circuit breaker. Unknown card → `422`; customer-service down → `503` and nothing is stored, the caller retries with the same `transNum`. Results are cached in memory (Caffeine, 10 min, 100k entries), keyed by SHA-256 of the card number, never the number itself; failures are not cached | Insert `EN_ATTENTE` first and resolve later; make `customer_id` nullable; cache keyed by the raw card number | `customer_id` and `card_last4` are `NOT NULL` and the decision needs the customer, so a row without them is useless. A `503` is safe because the POST is idempotent. A card always belongs to the same customer, so caching is correct; the raw number must not sit in a heap dump as a map key |
 | D55 | 2026-11-29 | Calls to `/internal/**` forward the caller's JWT (D33, D34). Outside a request (the re-evaluation job) transaction-service uses its own SIMULATEUR service account (`TX_SERVICE_USERNAME` / `TX_SERVICE_PASSWORD`, Sealed Secret), logs in through `POST /api/v1/auth/login` on auth-service and reuses the token until 1 min before `exp` | Open `/internal/**` without a token and rely on the NetworkPolicy only; store the caller's token with the transaction | Keeps the defence in depth of D6. A stored token expires after 15 min, so a transaction pending longer could never be re-evaluated. One more service account, created by an ADMIN like the simulator's (D47) |
@@ -176,8 +176,8 @@ réécrire.
 
 ## D52 — Équité : constat, conservation du modèle, surveillance
 
-Décision du **28 novembre 2026**, après l'audit d'équité de D48. Proposition
-soumise à la validation de P1 (Reda) et de P2 (Basma).
+Décision du **28 novembre 2026**, après l'audit d'équité de D48. Acceptée par
+P1 (Reda) et P2 (Basma) le **21 décembre 2026**.
 
 **Constat (descriptif, test final, IC 95 %, 10 000 tirages).**
 
@@ -207,22 +207,39 @@ chargeback (D19), ou un jeu acquis séparément — avec un protocole pré-enreg
 uniquement sur le développement ; aucun chiffre du test final ne sert à la
 valider.
 
-**Statut : proposition, en attente de validation.** Aucun accord écrit n'est
-consigné à ce jour. La date et les références des accords P1 (Reda) et P2
-(Basma) seront ajoutées ici dès qu'elles existeront ; tant qu'elles manquent, la
-mention reste « en attente de validation ».
+**Statut : acceptée le 21 décembre 2026 par P1 (Reda, @reda253) et P2 (Basma,
+@Basmaabis).** Acceptation de P1 publiée dans #32 le 21 décembre 2026 ; accord
+de P2 confirmé le même jour par message privé, en complément de sa confirmation
+du constat publiée dans #32. Sont acceptés : le constat descriptif, la
+conservation du modèle actuel sans réglage post-mesure, et l'évaluation future
+uniquement sur données nouvelles avec protocole pré-enregistré. Aucun seuil
+binaire d'équité ni effectif minimal par groupe n'est approuvé.
 
-**Acceptation et surveillance (proposées).** Acceptation de l'écart F/M en
-l'état par P1 (Reda) et P2 (Basma). Surveillance : audit hors ligne mensuel
-(`ml.fairness.audit` sur les prédictions sauvegardées) lu par P2, et tableau de
-bord agrégé par P5 (Hakima). Seuil d'alerte **proposé**, à fixer par l'équipe :
-écart de blocage automatique F/M supérieur à 5 points, ou rapport de taux de
-revue supérieur à 2.
+**Seuils d'alerte retenus** (calculés à chaque audit, comparés aux valeurs
+actuelles ; tous au-dessus des valeurs actuelles, ils signalent une dégradation
+et non l'état présent) :
 
-**Portée.** Conserver le candidat sans réglage ne vaut **ni approbation de
-l'alias `champion` existant, ni clôture de #32**. La promotion est traitée
-séparément : l'alias a été déplacé le 27 novembre sans accord écrit, et D52 ne
-régularise pas cet état.
+| Indicateur | Valeur actuelle | Seuil d'alerte |
+|---|---:|---:|
+| Écart de blocage automatique des fraudes, M − F | 3,75 pts | > 5 pts |
+| Rapport F/M des légitimes bloqués | 1,51 | > 1,75 |
+| Rapport F/M des taux de revue | 1,65 | > 2 |
+
+**Surveillance.** Audit hors ligne mensuel (`ml.fairness.audit` sur les
+prédictions sauvegardées) lu par P2 (Basma) ; tableau de bord agrégé par P5
+(Hakima), sous réserve de son accord. Un audit dont le volume par groupe est
+trop faible pour un IC exploitable est signalé comme non concluant, pas comme
+une alerte. Si un seuil est franchi : Basma ouvre une issue avec les chiffres et
+leurs IC ; décision d'équipe sous une semaine. Une éventuelle remédiation se
+développe uniquement sur les données de développement et s'évalue sur les
+nouvelles données étiquetées, jamais sur `fraudTest.csv`.
+
+**Portée.** L'acceptation de D52 débloque le travail sur #32. Conserver le
+candidat sans réglage ne vaut **ni approbation de l'alias `champion` existant,
+ni clôture de #32**. La promotion est traitée séparément : l'alias a été déplacé
+le 27 novembre sans accord écrit, et D52 ne régularise pas cet état ; la
+promotion passe par les quality gates du pipeline (#32) et D20 reste la
+référence pour la version servie.
 
 Limite technique : le service n'expose pas de dimension genre ou tranche d'âge
 dans Prometheus (`ml_predictions_total{model_version,prediction_set}`). La
