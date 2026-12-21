@@ -109,5 +109,8 @@ components:
       description: Conflict (optimistic lock, duplicate, wrong state)
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetail' } } }
     ServiceUnavailable:
-      description: Overloaded (bounded queue full) or downstream unavailable
+      description: >-
+        Overloaded (concurrency limit reached, D71) or a dependency unavailable (database, downstream).
+        Any endpoint of a Spring MVC service may return it under overload, with `Retry-After: 1`,
+        whether or not the operation lists it.
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetail' } } }

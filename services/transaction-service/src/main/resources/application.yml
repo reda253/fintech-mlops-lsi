@@ -11,6 +11,7 @@ spring:
     password: ${DB_PASSWORD:transaction_pwd}
     hikari:
       schema: transaction       # plain-JDBC outbox and processed_events hit this schema (D49)
+      maximum-pool-size: ${DB_POOL_SIZE:6}   # requests + outbox relay + jobs; budget in D71
   jpa:
     open-in-view: false
     hibernate:
