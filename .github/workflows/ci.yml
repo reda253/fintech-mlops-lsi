@@ -122,6 +122,16 @@ jobs:
       - name: Validate frontend and Gateway Compose
         run: docker compose -f docker-compose.yml -f docker-compose.frontend.yml config --quiet
 
+      - name: Validate complete local platform Compose without secrets
+        run: |
+          fixture="$RUNNER_TEMP/local-platform-empty.env"
+          touch "$fixture"
+          export AUTH_ENV_FILE="$fixture" CUSTOMER_ENV_FILE="$fixture" TRANSACTION_ENV_FILE="$fixture"
+          export RISK_ENV_FILE="$fixture" AUDIT_ENV_FILE="$fixture" NOTIFICATION_ENV_FILE="$fixture"
+          export SPARKOV_DATA_DIR="$RUNNER_TEMP"
+          docker compose -f docker-compose.yml -f docker-compose.customer.yml -f docker-compose.transaction.yml -f docker-compose.apps.yml -f docker-compose.frontend.yml config --no-env-resolution --quiet
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_local_platform.py
+
   security:
     name: Security scans
     runs-on: ubuntu-latest
