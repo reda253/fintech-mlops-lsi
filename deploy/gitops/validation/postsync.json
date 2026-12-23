@@ -33,7 +33,7 @@
         "containers": [
           {
             "name": "e2e",
-            "image": "fintech-p4-validation:sha256-eb5eb3b2383e4a21399710c8c8d308ac85a5d7f89c2e7d6c5897cda4b0ece31f",
+            "image": "fintech-p4-validation:sha256-89f9dfb3af6be84867c714399fb4cbca11258499bc5b21d786770144de77aa83",
             "resources": {
               "requests": {
                 "cpu": "50m",
