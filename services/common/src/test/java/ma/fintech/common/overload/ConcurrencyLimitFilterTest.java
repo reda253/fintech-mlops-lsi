@@ -3,6 +3,7 @@ package ma.fintech.common.overload;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import jakarta.servlet.FilterChain;
 import ma.fintech.common.correlation.CorrelationId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -65,10 +66,13 @@ class ConcurrencyLimitFilterTest {
 
     @Test
     void permitIsReleasedWhenTheRequestFails() {
-        assertThatThrownBy(() -> filter.doFilter(request("/api/v1/transactions"), new MockHttpServletResponse(),
-                (req, res) -> {
-                    throw new IllegalStateException("boom");
-                }))
+        MockHttpServletRequest request = request("/api/v1/transactions");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain failing = (req, res) -> {
+            throw new IllegalStateException("boom");
+        };
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, failing))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(filter.availablePermits()).isEqualTo(1);

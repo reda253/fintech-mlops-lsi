@@ -3,6 +3,7 @@ package ma.fintech.common.overload;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,7 +29,7 @@ public class ConcurrencyLimitFilter extends OncePerRequestFilter {
     static final String RETRY_AFTER_SECONDS = "1";
 
     private final Semaphore permits;
-    private volatile Runnable onRejected = () -> { };
+    private final AtomicReference<Runnable> onRejected = new AtomicReference<>(() -> { });
 
     public ConcurrencyLimitFilter(int maxConcurrentRequests) {
         if (maxConcurrentRequests < 1) {
@@ -39,7 +40,7 @@ public class ConcurrencyLimitFilter extends OncePerRequestFilter {
 
     /** Called on every refusal; used to count them in {@code http_server_requests_rejected_total}. */
     public void onRejected(Runnable listener) {
-        this.onRejected = listener;
+        this.onRejected.set(listener);
     }
 
     @Override
@@ -51,7 +52,7 @@ public class ConcurrencyLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         if (!permits.tryAcquire()) {
-            onRejected.run();
+            onRejected.get().run();
             reject(request, response);
             return;
         }
