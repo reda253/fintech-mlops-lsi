@@ -25,4 +25,14 @@ public class ProblemDetailsAutoConfiguration {
             return new OptimisticLockExceptionHandler();
         }
     }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.transaction.CannotCreateTransactionException")
+    static class DatabaseUnavailable {
+
+        @Bean
+        DatabaseUnavailableExceptionHandler databaseUnavailableExceptionHandler() {
+            return new DatabaseUnavailableExceptionHandler();
+        }
+    }
 }
