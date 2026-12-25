@@ -33,7 +33,8 @@ def require(condition, label):
 
 
 def run(base, fixture, credentials, model_version, health_urls, call=request, sleep=time.sleep):
-    require(model_version.isdigit(), 'model version must be exact and numeric')
+    # `mock` is the exact version served by MODEL_MODE=mock (CI and local runs, §7.7); aliases stay refused.
+    require(model_version.isdigit() or model_version == 'mock', 'model version must be exact and numeric')
     results = []
     for url in health_urls:
         status, body = call(url, '')
@@ -51,8 +52,14 @@ def run(base, fixture, credentials, model_version, health_urls, call=request, sl
     results.append('authentication')
 
     def transaction(payload):
-        status, data = call(base, '/api/v1/transactions', simulator,
-                            dict(payload, transNum='e2e-' + uuid4().hex), 'POST')
+        # Pods are cold right after a rollout and the first card lookup can exceed its 500 ms timeout.
+        # The contract answers 503 "retry with the same transNum"; the POST is idempotent on it.
+        body = dict(payload, transNum='e2e-' + uuid4().hex)
+        for attempt in range(5):
+            status, data = call(base, '/api/v1/transactions', simulator, body, 'POST')
+            if status != 503 or attempt == 4:
+                break
+            sleep(2)
         require(status in (200, 201, 202), 'transaction creation')
         require(data.get('status') in ('APPROUVEE', 'EN_REVUE', 'BLOQUEE'), 'final transaction decision')
         require((data.get('risk') or {}).get('modelVersion') == 'fraud-detector:' + model_version,

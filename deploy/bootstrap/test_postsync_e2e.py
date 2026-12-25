@@ -45,6 +45,22 @@ class PostSyncTests(unittest.TestCase):
             self.execute(lambda path, method: (200, {'name': 'fraud-detector', 'version': 'champion'})
                          if path == '/api/v1/ml/model' else None)
 
+    def test_cold_start_503_is_retried_and_a_lasting_one_fails(self):
+        posts = []
+
+        def cold(path, method, failures):
+            if path == '/api/v1/transactions' and method == 'POST':
+                posts.append(path)
+                if len(posts) <= failures:
+                    return 503, {}
+            return None
+        self.assertEqual(7, len(self.execute(lambda path, method: cold(path, method, 2))))
+        self.assertEqual(4, len(posts))
+        posts.clear()
+        with self.assertRaisesRegex(AssertionError, 'transaction creation'):
+            self.execute(lambda path, method: cold(path, method, 99))
+        self.assertEqual(5, len(posts))
+
     def test_anonymous_access_fails(self):
         with self.assertRaisesRegex(AssertionError, 'anonymous'):
             self.execute(lambda path, method: (200, {})
