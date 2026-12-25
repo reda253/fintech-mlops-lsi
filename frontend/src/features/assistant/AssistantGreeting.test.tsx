@@ -17,6 +17,22 @@ describe('accueil local du Copilot', () => {
     expect(screen.getByLabelText('Poser une question')).toHaveValue('');
     expect(screen.getByText('Salut !')).toBeInTheDocument();
   });
+  it.each(['que tu fait', 'Que fais-tu ?', 'À quoi tu sers ?', 'Qui es-tu ?'])('explique son rôle localement pour « %s »', (question) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    render(<AssistantPanel onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Poser une question'), { target: { value: question } });
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
+    expect(screen.getByText(/Je suis le Copilot FinTech/)).toHaveTextContent('ne consulte pas automatiquement les transactions en direct');
+    expect(screen.getByText(/Présentation locale/)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+  it('ne confond pas le rôle du service Risk avec celui du Copilot', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+    render(<AssistantPanel onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Poser une question'), { target: { value: 'Que fait le service Risk ?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }));
+    expect(fetchSpy).toHaveBeenCalledWith('/copilot/chat/rag', expect.objectContaining({ method: 'POST' }));
+  });
   it('envoie les questions ordinaires au service Copilot', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
     render(<AssistantPanel onClose={() => {}} />);

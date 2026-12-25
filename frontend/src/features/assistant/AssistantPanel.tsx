@@ -13,6 +13,12 @@ function isGreeting(value: string) {
   return /^(bonjour|bonsoir|salut|coucou|hello|hi)[\s!?.,]*$/iu.test(value.trim());
 }
 
+function isRoleQuestion(value: string) {
+  const normalized = value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[’'-]/g, ' ').replace(/[?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^(que (?:fais|fait) tu|qu est ce que tu (?:fais|fait)|que tu (?:fais|fait)|tu (?:fais|fait) quoi|qui es tu|c est quoi ton role|quel est ton role|a quoi (?:sers|sert) tu|a quoi tu (?:sers|sert))$/.test(normalized);
+}
+
 /**
  * Panneau « Assistant IA » — interface SIMULÉE (maquette 02/03).
  * Point d'extension : remplacer `SIMULATED_REPLY` par un appel à un backend IA sécurisé
@@ -80,6 +86,7 @@ function DemoAssistantPanel({ onClose }: { onClose: () => void }) {
 type ConversationEntry =
   | { kind: 'user'; text: string }
   | { kind: 'greeting'; text: string }
+  | { kind: 'local'; text: string }
   | { kind: 'answer'; text: string; sources: CopilotSource[] };
 
 function RealAssistantPanel({ onClose }: { onClose: () => void }) {
@@ -99,6 +106,10 @@ function RealAssistantPanel({ onClose }: { onClose: () => void }) {
     setEntries(previous => [...previous, { kind: 'user', text: question }]);
     if (isGreeting(question)) {
       setEntries(previous => [...previous, { kind: 'greeting', text: 'Bonjour ! Comment puis-je vous aider à comprendre les documents du projet FinTech ?' }]);
+      return;
+    }
+    if (isRoleQuestion(question)) {
+      setEntries(previous => [...previous, { kind: 'local', text: 'Je suis le Copilot FinTech. Je peux vous aider à comprendre les documents du projet, ses services et le fonctionnement de la gestion du risque. Je ne consulte pas automatiquement les transactions en direct et mes réponses doivent être vérifiées.' }]);
       return;
     }
     setPending(true);
@@ -127,8 +138,8 @@ function RealAssistantPanel({ onClose }: { onClose: () => void }) {
     <div className={`${styles.thread} ${styles.conversation}`} aria-live="polite" aria-label="Conversation">
       {entries.map((entry,index) => entry.kind === 'user'
         ? <p className={styles.user} key={index}>{entry.text}</p>
-        : entry.kind === 'greeting'
-          ? <div className={styles.bot} key={index}><p>{entry.text}</p><p className={styles.note}>Message d’accueil local · aucune recherche documentaire</p></div>
+        : entry.kind === 'greeting' || entry.kind === 'local'
+          ? <div className={styles.bot} key={index}><p>{entry.text}</p><p className={styles.note}>{entry.kind === 'greeting' ? 'Message d’accueil local' : 'Présentation locale'} · aucune recherche documentaire</p></div>
           : <CopilotResponse key={index} answer={entry.text} sources={entry.sources} />)}
       {pending && <p role="status">Copilot prépare sa réponse…</p>}
       {error && <p role="alert">{error}</p>}
