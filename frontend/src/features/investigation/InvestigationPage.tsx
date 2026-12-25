@@ -1,6 +1,8 @@
+import { RealInvestigationPage } from './RealInvestigationPage';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { transactionsApi } from '@/api/transactions';
+import { config } from '@/lib/config';
 import { MOCK_TRANSACTIONS_LIST } from '@/features/transactions/mockTransactions';
 import type { FullTransactionStatus, TransactionItem } from '@/types/transaction';
 import styles from './InvestigationPage.module.css';
@@ -185,7 +187,7 @@ function GaugeArc({
   );
 }
 
-export function InvestigationPage() {
+function DemoInvestigationPage() {
   const { transactionId } = useParams<{ transactionId?: string }>();
   const [tx, setTx] = useState<TransactionItem>(
     () =>
@@ -961,4 +963,10 @@ export function InvestigationPage() {
       {toastMsg && <div className={styles.toast}>{toastMsg}</div>}
     </div>
   );
+}
+
+
+export function InvestigationPage() {
+  if (!config.useMocks) return <RealInvestigationPage />;
+  return <DemoInvestigationPage />;
 }

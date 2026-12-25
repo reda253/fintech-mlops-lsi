@@ -1,4 +1,5 @@
 import { ApiError } from '@/api/errors';
+import { apiRequest, setAuthRefreshHandler, setAuthTokenProvider } from '@/api/client';
 import { findDemoAccount, toPublicUser } from '@/mocks/data/demoUsers';
 import type { AuthUser, Credentials } from '@/types/auth';
 
@@ -14,6 +15,7 @@ export interface AuthService {
   logout(): Promise<void>;
   /** Restaure une session existante au chargement de la page. */
   restore(): Promise<AuthUser | null>;
+  onExpire?(listener: () => void): () => void;
 }
 
 const DEMO_SESSION_KEY = 'frl.demo.session';
@@ -42,10 +44,88 @@ export function createDemoAuthService(latencyMs = 450): AuthService {
   };
 }
 
-/** Point d'entrée futur : à implémenter une fois la stratégie JWT validée avec P1. */
+/** Compromis de démonstration : access token en mémoire, refresh token en sessionStorage. */
 export function createJwtAuthService(): AuthService {
-  const notReady = () => {
-    throw new Error("Authentification JWT non implémentée : stratégie à valider avec P1 (backend).");
+  const refreshKey = 'frl.auth.refresh';
+  let token: string | null = null;
+  let currentUser: AuthUser | null = null;
+  let epoch = 0;
+  let inFlight: Promise<boolean> | null = null;
+  const listeners = new Set<() => void>();
+  setAuthTokenProvider(() => token);
+  const clearSession = () => {
+    epoch += 1;
+    token = null;
+    currentUser = null;
+    window.sessionStorage.removeItem(refreshKey);
   };
-  return { login: async () => notReady(), logout: async () => notReady(), restore: async () => null };
+  const notifyExpired = () => { clearSession(); listeners.forEach((listener) => listener()); };
+  type TokenPair = { accessToken: string; refreshToken: string; expiresIn: number };
+  const acceptPair = (pair: TokenPair) => {
+    if (typeof pair.accessToken !== 'string' || !pair.accessToken ||
+        typeof pair.refreshToken !== 'string' || !pair.refreshToken ||
+        !Number.isFinite(pair.expiresIn) || pair.expiresIn <= 0) throw new ApiError(502);
+    window.sessionStorage.setItem(refreshKey, pair.refreshToken);
+    token = pair.accessToken;
+  };
+  const refresh = async (failedToken?: string): Promise<boolean> => {
+    if (failedToken && token && token !== failedToken) return true;
+    if (inFlight) return inFlight;
+    const refreshToken = window.sessionStorage.getItem(refreshKey);
+    if (!refreshToken) return false;
+    const startEpoch = epoch;
+    const operation = (async () => {
+      try {
+        const pair = await apiRequest<TokenPair>('/auth/refresh', { method: 'POST', body: { refreshToken } });
+        if (epoch !== startEpoch) return false;
+        acceptPair(pair);
+        return true;
+      } catch (error) {
+        if (epoch === startEpoch && error instanceof ApiError && (error.status === 401 || error.status === 403)) notifyExpired();
+        throw error;
+      }
+    })();
+    inFlight = operation;
+    try { return await operation; } finally { if (inFlight === operation) inFlight = null; }
+  };
+  setAuthRefreshHandler((failedToken) => refresh(failedToken));
+  const profile = async (): Promise<AuthUser> => {
+    const user = await apiRequest<{ username: string; roles: string[]; enabled: boolean }>('/auth/me');
+    if (!user.enabled || typeof user.username !== 'string' || !user.username || !Array.isArray(user.roles)) throw new ApiError(403);
+    const role = user.roles.includes('ADMIN') ? 'ADMIN' : user.roles.includes('ANALYSTE') ? 'ANALYSTE' : null;
+    if (!role) throw new ApiError(403);
+    return { username: user.username, displayName: user.username, initials: user.username.slice(0, 2).toUpperCase(), role };
+  };
+  return {
+    async login(credentials) {
+      clearSession();
+      const startEpoch = epoch;
+      try {
+        const pair = await apiRequest<TokenPair>('/auth/login', { method: 'POST', body: credentials });
+        if (epoch !== startEpoch) throw new ApiError(401);
+        acceptPair(pair);
+        const user = await profile();
+        if (epoch !== startEpoch) throw new ApiError(401);
+        currentUser = user;
+        return user;
+      } catch (error) { if (epoch === startEpoch) clearSession(); throw error; }
+    },
+    async logout() { clearSession(); },
+    async restore() {
+      if (currentUser && token) return currentUser;
+      if (!window.sessionStorage.getItem(refreshKey)) return null;
+      const startEpoch = epoch;
+      try {
+        if (!await refresh()) return null;
+        const user = await profile();
+        if (epoch !== startEpoch) return null;
+        currentUser = user;
+        return user;
+      } catch (error) {
+        if (epoch === startEpoch && error instanceof ApiError && (error.status === 401 || error.status === 403)) clearSession();
+        throw error;
+      }
+    },
+    onExpire(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
 }

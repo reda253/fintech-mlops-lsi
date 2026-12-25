@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
 import { customersApi } from '@/api/customers';
+import { config } from '@/lib/config';
+import { useAuth } from '@/features/auth/AuthContext';
+import { can } from '@/lib/permissions';
 import type { Customer, CustomerTransaction, TransactionStatus } from '@/types/customer';
 import { MOCK_CUSTOMERS, MOCK_TRANSACTIONS } from './mockCustomers';
 import styles from './ClientDetailPage.module.css';
@@ -116,7 +119,7 @@ function Probability({ value }: { value: number }) {
 
 /* ── Page ──────────────────────────────────────────────────── */
 
-export function ClientDetailPage() {
+function DemoClientDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [transactions, setTransactions] = useState<CustomerTransaction[]>([]);
@@ -370,4 +373,59 @@ export function ClientDetailPage() {
       </div>
     </div>
   );
+}
+
+/** Les statistiques et l'historique fictifs de la maquette ne sont pas utilisés en mode réel. */
+function RealClientDetailPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    setCustomer(null);
+    customersApi.get(id).then((result) => {
+      if (active) setCustomer(result.customer);
+    }).catch(() => {
+      if (active) setFailed(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [id]);
+  if (loading) return <div className={styles.page}><p role="status">Chargement de la fiche client…</p></div>;
+  if (failed || !customer) return <div className={styles.page}><p role="alert">Impossible de charger ce client. Aucune fiche fictive n’est affichée.</p><Link to={PATHS.clients}>Retour aux clients</Link></div>;
+  return <div className={styles.page}>
+    <header className={styles.header}><div className={styles.identity}>
+      <span className={styles.bigAvatar}>{customer.firstName.charAt(0)}{customer.lastName.charAt(0)}</span>
+      <div><h1 className={styles.title}>{customer.firstName} {customer.lastName}</h1>
+      <p className={styles.meta}>{customer.profession} · •••• {customer.cardLast4}</p></div>
+    </div><div className={styles.headerActions}>
+      {can(user?.role, 'customers:write') && <Link to={PATHS.clientEdit(customer.id)} className={styles.outlineBtn}>Modifier</Link>}
+      <Link to={`${PATHS.transactions}?customerId=${customer.id}`} className={styles.primaryBtn}>Voir les transactions</Link>
+    </div></header>
+    <div className={styles.mainGrid}><section className={styles.card}>
+      <div className={styles.cardHead}><h2 className={styles.cardTitle}>Profil</h2></div>
+      <dl className={styles.profile}>
+        <div className={styles.profileRow}><dt>Prénom / Nom</dt><dd>{customer.firstName} {customer.lastName}</dd></div>
+        <div className={styles.profileRow}><dt>Genre</dt><dd>{customer.gender}</dd></div>
+        <div className={styles.profileRow}><dt>Naissance</dt><dd>{customer.birthDate.slice(0, 10)}</dd></div>
+        <div className={styles.profileRow}><dt>Profession</dt><dd>{customer.profession}</dd></div>
+        <div className={styles.profileRow}><dt>Adresse</dt><dd>{customer.street}</dd></div>
+        <div className={styles.profileRow}><dt>Ville / État</dt><dd>{customer.city}, {customer.state} {customer.zipCode}</dd></div>
+        <div className={styles.profileRow}><dt>Population</dt><dd>{customer.cityPopulation.toLocaleString('fr-FR')}</dd></div>
+        <div className={styles.profileRow}><dt>Coordonnées</dt><dd>{customer.latitude.toFixed(4)}; {customer.longitude.toFixed(4)}</dd></div>
+        <div className={styles.profileRow}><dt>Carte</dt><dd>•••• {customer.cardLast4}</dd></div>
+      </dl>
+    </section><aside className={styles.card}>
+      <div className={styles.cardHead}><h2 className={styles.cardTitle}>Historique et indicateurs</h2></div>
+      <p>Les indicateurs de cette fiche ne sont pas encore raccordés. Consultez la page Transactions pour les données disponibles.</p>
+    </aside></div>
+  </div>;
+}
+export function ClientDetailPage() {
+  return config.useMocks ? <DemoClientDetailPage /> : <RealClientDetailPage />;
 }

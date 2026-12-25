@@ -1,6 +1,8 @@
+import { RealMlPerformancePage } from './RealMlPages';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
+import { config } from '@/lib/config';
 import { DEFAULT_PERFORMANCE_REPORT, fetchMlPerformanceReport } from '@/api/ml';
 import type { MlPerformanceReport } from '@/types/ml';
 import styles from './MlPerformancePage.module.css';
@@ -19,7 +21,7 @@ function formatNumberFr(value: number): string {
   return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-export function MlPerformancePage() {
+function DemoMlPerformancePage() {
   const [report, setReport] = useState<MlPerformanceReport>(DEFAULT_PERFORMANCE_REPORT);
   const [activeTab, setActiveTab] = useState<PerformanceTab>('overview');
 
@@ -473,4 +475,10 @@ export function MlPerformancePage() {
       </section>
     </div>
   );
+}
+
+/** Ne pas présenter des métriques illustratives comme des données réelles. */
+export function MlPerformancePage() {
+  if (!config.useMocks) return <RealMlPerformancePage />;
+  return <DemoMlPerformancePage />;
 }

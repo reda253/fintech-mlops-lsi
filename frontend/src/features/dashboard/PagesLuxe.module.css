@@ -26,3 +26,9 @@
 /* Verre fumé noir, accents orange limités. */
 .page:not(.grafana) .panel,.page .auditDetails,.profile section,.grafana .referenceCard{background:linear-gradient(145deg,rgba(43,42,43,.76),rgba(13,13,14,.84));border-color:rgba(255,255,255,.13);box-shadow:inset 0 1px rgba(255,255,255,.045),0 12px 32px rgba(0,0,0,.2);backdrop-filter:blur(10px)}
 .referenceNotice{background:rgba(31,27,25,.84);border-color:rgba(240,125,85,.28);color:#eacfc3}
+@media(max-width:560px){
+ .page{grid-template-columns:minmax(0,1fr);min-width:0}
+ .panel,.auditLayout,.auditDetails{min-width:0;max-width:100%}
+ .scroll{max-width:100%}
+ .panelHead{align-items:flex-start;flex-wrap:wrap}
+}

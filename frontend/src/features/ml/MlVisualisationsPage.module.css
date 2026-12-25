@@ -394,3 +394,4 @@
     grid-template-columns: 1fr;
   }
 }
+@media(max-width:600px){.segmentedGroup{max-width:100%;overflow-x:auto}.segBtn{flex-shrink:0;white-space:nowrap}}

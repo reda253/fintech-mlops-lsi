@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
 import { customersApi } from '@/api/customers';
+import { config } from '@/lib/config';
 import { MOCK_CUSTOMERS } from './mockCustomers';
 import styles from './ClientFormPage.module.css';
 
@@ -69,6 +70,7 @@ export function ClientFormPage() {
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   /* Chargement de la fiche en mode édition */
   useEffect(() => {
@@ -97,6 +99,7 @@ export function ClientFormPage() {
         setLast4(c.cardLast4);
       } catch {
         if (!alive) return;
+        if (!config.useMocks) { setLoadFailed(true); return; }
         const c = MOCK_CUSTOMERS.find((x) => x.id === id) ?? MOCK_CUSTOMERS[0];
         if (!c) return;
         setForm({
@@ -156,6 +159,10 @@ export function ClientFormPage() {
       else await customersApi.create({ ...payload, cardNumber: form.cardNumber });
       navigate(id ? PATHS.client(id) : PATHS.clients);
     } catch {
+      if (!config.useMocks) {
+        setServerError('L’enregistrement a échoué. Vérifiez les informations et réessayez.');
+        return;
+      }
       // Mode démo : met à jour la liste en mémoire pour que la création / modification soit visible immédiatement
       const nowIso = new Date().toISOString();
       const payload = {
@@ -191,6 +198,8 @@ export function ClientFormPage() {
       setSubmitting(false);
     }
   };
+
+  if (loadFailed) return <div className={styles.page}><p role="alert">Impossible de charger le client. Aucune donnée de démonstration n’est affichée.</p></div>;
 
   return (
     <div className={styles.page}>
