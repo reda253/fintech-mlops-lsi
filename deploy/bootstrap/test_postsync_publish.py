@@ -35,15 +35,15 @@ class PublicationTests(unittest.TestCase):
                 publish.verify_receipt(changed, receipt['image_config_sha256'])
 
     def test_visibility_and_registry_auth_errors_fail_closed(self):
-        for code in [401, 403, 429, 500]:
+        for code in [401, 403, 404, 429, 500]:
             opener = MagicMock()
             opener.open.side_effect = HTTPError('https://ghcr.io', code, 'error', {}, None)
             with self.assertRaises(ValueError):
-                publish.private('test', opener, allow_absent=True)
+                publish.public('test', opener)
         opener = MagicMock()
-        opener.open.return_value.__enter__.return_value = io.BytesIO(b'{"visibility":"public"}')
+        opener.open.return_value.__enter__.return_value = io.BytesIO(b'{"visibility":"private"}')
         with self.assertRaises(ValueError):
-            publish.private('test', opener, allow_absent=True)
+            publish.public('test', opener)
 
     def test_existing_tag_is_not_overwritten(self):
         opener = MagicMock()

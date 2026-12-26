@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_publish:
-        description: Publish the tested PostSync image privately from main (Reda only)
+        description: Publish the tested PostSync image publicly from main (Reda only)
         type: boolean
         required: true
         default: false
@@ -13,6 +13,9 @@ on:
       - 'deploy/bootstrap/postsync_e2e.py'
       - 'deploy/bootstrap/postsync_image.py'
       - 'deploy/bootstrap/postsync_publish.py'
+      - 'deploy/bootstrap/mirror_images.py'
+      - 'deploy/images/gitops-controllers/redistribution.json'
+      - 'THIRD_PARTY_LICENSES.md'
       - 'deploy/bootstrap/test_postsync*.py'
       - 'deploy/bootstrap/deployment_failure.py'
       - 'deploy/bootstrap/failure_watch.py'
@@ -160,7 +163,9 @@ jobs:
           python -m pip install ruff==0.6.9
           ruff check --select F deploy/bootstrap/postsync_image.py deploy/bootstrap/test_postsync_image.py deploy/bootstrap/test_postsync_http.py deploy/bootstrap/postsync_publish.py deploy/bootstrap/test_postsync_publish.py
       - name: Verify publication guards without registry writes
-        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_publish.py -v
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_publish.py -v
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_mirror_images.py -v
       - name: Verify frozen image inputs and corruption rejection
         run: python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_image.py -v
       - name: Build the non-root validation image
@@ -263,7 +268,7 @@ jobs:
           retention-days: 30
 
   publish-postsync:
-    name: Publish verified private PostSync image
+    name: Publish verified public PostSync image
     needs: [validation-image, verify-postsync-import]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_publish
     runs-on: ubuntu-24.04
@@ -307,7 +312,7 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
           GHCR_ACTOR: ${{ github.actor }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
-      - name: Reject duplicate commit tags and nonprivate packages
+      - name: Reject duplicate commit tags and nonpublic or absent packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B deploy/bootstrap/postsync_publish.py preflight
@@ -322,10 +327,12 @@ jobs:
           digest=$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size:.*$/\1/p' "$RUNNER_TEMP/postsync-receipts/push.txt")
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           ref="${PUBLISHED_POSTSYNC_IMAGE%:*}@$digest"
-          docker pull "$ref"
+          mkdir -p "$RUNNER_TEMP/anonymous-pull"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/anonymous-pull/config.json"
+          docker --config "$RUNNER_TEMP/anonymous-pull" pull "$ref"
           python3 -B deploy/bootstrap/postsync_publish.py artifact \
             --receipt "$RUNNER_TEMP/postsync-tested/postsync-image.json" --image "$ref"
-          python3 -B deploy/bootstrap/postsync_publish.py private
+          python3 -B deploy/bootstrap/postsync_publish.py public
           docker save "$ref" -o "$RUNNER_TEMP/postsync-pulled.tar"
           trivy image --input "$RUNNER_TEMP/postsync-pulled.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
             --format json --output "$RUNNER_TEMP/postsync-post-scans/post-vuln.json"

@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, build_opener
 
-from mirror_images import ACCEPT, NoRedirect, REPOSITORY, identity, main_current, read
+from mirror_images import ACCEPT, NoRedirect, REPOSITORY, identity, main_current, read, redistribution_ready
 from postsync_image import identity as source_identity, image_config_digest
 
 PACKAGE = REPOSITORY + '/validation/postsync'
@@ -20,17 +20,16 @@ def publication_identity(env):
     return 'ghcr.io/' + PACKAGE + ':postsync-' + env['GITHUB_SHA']
 
 
-def private(credential, opener, allow_absent):
+def public(credential, opener):
     name = quote(PACKAGE.split('/', 1)[1], safe='')
     request = Request('https://api.github.com/users/reda253/packages/container/' + name,
                       headers={'Authorization': 'Bearer ' + credential,
                                'Accept': 'application/vnd.github+json'})
     try:
-        if read(request, opener).get('visibility') != 'private':
-            raise ValueError('PostSync package must remain private')
+        if read(request, opener).get('visibility') != 'public':
+            raise ValueError('Approved PostSync package must already be public')
     except HTTPError as error:
-        if error.code != 404 or not allow_absent:
-            raise ValueError('Package visibility unverified, HTTP' + str(error.code)) from None
+        raise ValueError('Public package must be bootstrapped/reviewed before push, HTTP' + str(error.code)) from None
 
 
 def absent(tag, actor, credential, opener):
@@ -59,7 +58,7 @@ def verify_receipt(receipt, image_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['guard', 'preflight', 'private', 'artifact'])
+    parser.add_argument('mode', choices=['guard', 'preflight', 'public', 'artifact'])
     parser.add_argument('--receipt', type=Path)
     parser.add_argument('--image')
     args = parser.parse_args()
@@ -71,13 +70,14 @@ def main():
     else:
         env = os.environ
         image = publication_identity(env)
+        redistribution_ready()
         opener = build_opener(NoRedirect())
         main_current(env, opener)
         if args.mode == 'preflight':
-            private(env['GH_TOKEN'], opener, allow_absent=True)
+            public(env['GH_TOKEN'], opener)
             absent(image.rsplit(':', 1)[1], env['GITHUB_ACTOR'], env['GH_TOKEN'], opener)
-        elif args.mode == 'private':
-            private(env['GH_TOKEN'], opener, allow_absent=False)
+        elif args.mode == 'public':
+            public(env['GH_TOKEN'], opener)
     print('PostSync ' + args.mode + ' verified; no registry writes by this guard')
 
 

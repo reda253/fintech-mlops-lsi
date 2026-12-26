@@ -1,0 +1,110 @@
+[
+  {
+    "component": "git-lfs",
+    "version": "v3.8.1",
+    "repository": "https://github.com/git-lfs/git-lfs",
+    "source_ref": "a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65",
+    "license_url": "https://raw.githubusercontent.com/git-lfs/git-lfs/a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65/LICENSE.md",
+    "license_file": "third_party/licenses/git-lfs.txt",
+    "license_sha256": "4fae9062ab5cdd5fb15486b728534d8aded8b4ae9d84b6d66a956f5162c366b6"
+  },
+  {
+    "component": "kustomize",
+    "version": "kustomize/v5.8.3",
+    "repository": "https://github.com/kubernetes-sigs/kustomize",
+    "source_ref": "6e4452f7b136fb9a261afe60830867a875183a71",
+    "license_url": "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/6e4452f7b136fb9a261afe60830867a875183a71/LICENSE",
+    "license_file": "third_party/licenses/kustomize.txt",
+    "license_sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+  },
+  {
+    "component": "sealed-secrets",
+    "version": "v0.41.2",
+    "repository": "https://github.com/bitnami-labs/sealed-secrets",
+    "source_ref": "51799eb6dd970239e356c1ccffd354fe74408700",
+    "license_url": "https://raw.githubusercontent.com/bitnami-labs/sealed-secrets/51799eb6dd970239e356c1ccffd354fe74408700/LICENSE",
+    "license_file": "third_party/licenses/sealed-secrets.txt",
+    "license_sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+  },
+  {
+    "component": "dex",
+    "version": "v2.46.1",
+    "repository": "https://github.com/dexidp/dex",
+    "source_ref": "75eb19238e10fc4750e7efb05a4031b254b04029",
+    "license_url": "https://raw.githubusercontent.com/dexidp/dex/75eb19238e10fc4750e7efb05a4031b254b04029/LICENSE",
+    "license_file": "third_party/licenses/dex.txt",
+    "license_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "component": "gomplate",
+    "version": "v5.2.0",
+    "repository": "https://github.com/hairyhenderson/gomplate",
+    "source_ref": "117c916d306b2239081656622f00b802c82c16a0",
+    "license_url": "https://raw.githubusercontent.com/hairyhenderson/gomplate/117c916d306b2239081656622f00b802c82c16a0/LICENSE",
+    "license_file": "third_party/licenses/gomplate.txt",
+    "license_sha256": "57e484ef5a7e1055b3b7268a7d74fd63941ce76ff6a5c41adb0c19e5bd026067"
+  },
+  {
+    "component": "argocd",
+    "version": "v3.6.6",
+    "repository": "https://github.com/argoproj/argo-cd",
+    "source_ref": "3d73af9026d331c8f939192cf76d7114dd39d8b7",
+    "license_url": "https://raw.githubusercontent.com/argoproj/argo-cd/3d73af9026d331c8f939192cf76d7114dd39d8b7/LICENSE",
+    "license_file": "third_party/licenses/argocd.txt",
+    "license_sha256": "c996fc213c94f4a4a838407d355b081226caa7b103a4f239bb87fb8f1d8e3a60"
+  },
+  {
+    "component": "helm",
+    "version": "v4.3.3",
+    "repository": "https://github.com/helm/helm",
+    "source_ref": "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+    "license_url": "https://raw.githubusercontent.com/helm/helm/cd79a8946f4c14b5c153fe988f14d0b2fe32f11c/LICENSE",
+    "license_file": "third_party/licenses/helm.txt",
+    "license_sha256": "881467e52efeb1807406134b0ec04b1c6f52dc9dc49382713ef9ac4e0cae42f8"
+  },
+  {
+    "component": "pebble",
+    "version": "1.33.5",
+    "repository": "https://github.com/canonical/pebble",
+    "source_ref": "d9e4c1981bc1b299324b46e29c34d60d2b4574eb",
+    "license_url": "https://raw.githubusercontent.com/canonical/pebble/d9e4c1981bc1b299324b46e29c34d60d2b4574eb/COPYING",
+    "license_file": "third_party/licenses/pebble.txt",
+    "license_sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  },
+  {
+    "component": "redis",
+    "version": "8.6.4",
+    "repository": "https://github.com/redis/redis",
+    "source_ref": "554429ff13371da49a534a39d2328754f49efd0b",
+    "license_url": "https://raw.githubusercontent.com/redis/redis/554429ff13371da49a534a39d2328754f49efd0b/LICENSE.txt",
+    "license_file": "third_party/licenses/redis.txt",
+    "license_sha256": "4a0e416b9537688f30dfe69ddaceb2ca64d96b7df02a0a6760d376890ddc4e40"
+  },
+  {
+    "component": "cpython",
+    "version": "3.12.15",
+    "repository": "https://github.com/python/cpython",
+    "source_ref": "e848e4b09ca4bc67c0041c9ce7526dae471d4c36",
+    "license_url": "https://raw.githubusercontent.com/python/cpython/e848e4b09ca4bc67c0041c9ce7526dae471d4c36/LICENSE",
+    "license_file": "third_party/licenses/cpython.txt",
+    "license_sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+  },
+  {
+    "component": "argo-ui",
+    "version": "f941b0a",
+    "repository": "https://github.com/argoproj/argo-ui",
+    "source_ref": "f941b0a3ca094066dd9d5e002f48acdc5fda45a0",
+    "license_url": "https://raw.githubusercontent.com/argoproj/argo-ui/f941b0a3ca094066dd9d5e002f48acdc5fda45a0/LICENSE",
+    "license_file": "third_party/licenses/argo-ui.txt",
+    "license_sha256": "c996fc213c94f4a4a838407d355b081226caa7b103a4f239bb87fb8f1d8e3a60"
+  },
+  {
+    "component": "go-runtime",
+    "version": "1.27.5",
+    "repository": "https://github.com/golang/go",
+    "source_ref": "f5502b774a978526436e7e00b1ddcdd37467d183",
+    "license_url": "https://raw.githubusercontent.com/golang/go/f5502b774a978526436e7e00b1ddcdd37467d183/LICENSE",
+    "license_file": "third_party/licenses/go-runtime.txt",
+    "license_sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+  }
+]
