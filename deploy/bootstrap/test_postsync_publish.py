@@ -26,12 +26,13 @@ class PublicationTests(unittest.TestCase):
                 publish.publication_identity(dict(self.env, **{key: value}))
 
     def test_tested_image_and_source_receipt_cannot_be_substituted(self):
-        receipt = dict(identity(), local_image_id='sha256:' + 'b' * 64)
-        publish.verify_receipt(receipt, receipt['local_image_id'])
+        receipt = dict(identity(), image_config_sha256='sha256:' + 'b' * 64)
+        publish.verify_receipt(receipt, receipt['image_config_sha256'])
         for changed in [dict(receipt, source_sha256='c' * 64),
-                        dict(receipt, local_image_id='sha256:' + 'c' * 64)]:
+                        {k: v for k, v in receipt.items() if k != 'image_config_sha256'},
+                        dict(receipt, image_config_sha256='sha256:' + 'c' * 64)]:
             with self.assertRaises(ValueError):
-                publish.verify_receipt(changed, receipt['local_image_id'])
+                publish.verify_receipt(changed, receipt['image_config_sha256'])
 
     def test_visibility_and_registry_auth_errors_fail_closed(self):
         for code in [401, 403, 429, 500]:

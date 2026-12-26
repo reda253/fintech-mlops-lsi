@@ -133,7 +133,7 @@ jobs:
         run: kind delete cluster --name fintech-ha-ci
   validation-image:
     name: Build and scan PostSync image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -227,9 +227,44 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
+  verify-postsync-import:
+    name: Offline PostSync export-import integrity
+    needs: validation-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: postsync-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/postsync-tested
+      - name: Verify actual export and imported config through the publication guard
+        run: |
+          docker info --format '{{json .DriverStatus}}' > "$RUNNER_TEMP/postsync-tested/import-storage.json"
+          docker load -i "$RUNNER_TEMP/postsync-tested/postsync-image.tar"
+          image=$(python3 -c 'import postsync_image; print(postsync_image.identity()["image"])')
+          python3 -B deploy/bootstrap/postsync_publish.py artifact --receipt "$RUNNER_TEMP/postsync-tested/postsync-image.json" --image "$image"
+          docker save "$image" -o "$RUNNER_TEMP/postsync-tested/roundtrip.tar"
+          python3 -c 'import postsync_image,os; from pathlib import Path; print(postsync_image.archive_config_digest(Path(os.environ["RUNNER_TEMP"])/"postsync-tested/roundtrip.tar"))' > "$RUNNER_TEMP/postsync-tested/roundtrip-config.txt"
+          echo 'Real cross-job Docker save/load and strict verify_receipt passed; no registry publication.' >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PYTHONPATH: deploy/bootstrap
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postsync-offline-import-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/postsync-tested/postsync-image.json
+            ${{ runner.temp }}/postsync-tested/import-storage.json
+            ${{ runner.temp }}/postsync-tested/roundtrip-config.txt
+          retention-days: 30
+
   publish-postsync:
     name: Publish verified private PostSync image
-    needs: validation-image
+    needs: [validation-image, verify-postsync-import]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15

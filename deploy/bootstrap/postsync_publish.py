@@ -5,13 +5,12 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, build_opener
 
 from mirror_images import ACCEPT, NoRedirect, REPOSITORY, identity, main_current, read
-from postsync_image import identity as source_identity
+from postsync_image import identity as source_identity, image_config_digest
 
 PACKAGE = REPOSITORY + '/validation/postsync'
 
@@ -54,7 +53,7 @@ def verify_receipt(receipt, image_id):
     if any(receipt.get(key) != value for key, value in expected.items()):
         raise ValueError('Scanned artifact source identity does not match checkout')
     if (not re.fullmatch(r'sha256:[a-f0-9]{64}', image_id)
-            or receipt.get('local_image_id') != image_id):
+            or receipt.get('image_config_sha256') != image_id):
         raise ValueError('Loaded/pulled image differs from tested image')
 
 
@@ -67,8 +66,7 @@ def main():
     if args.mode == 'artifact':
         if not args.receipt or not args.image:
             parser.error('Receipt and image required')
-        image_id = subprocess.check_output(
-            ['docker', 'image', 'inspect', args.image, '--format', '{{.Id}}'], text=True).strip()
+        image_id = image_config_digest(args.image)
         verify_receipt(json.loads(args.receipt.read_text()), image_id)
     else:
         env = os.environ
