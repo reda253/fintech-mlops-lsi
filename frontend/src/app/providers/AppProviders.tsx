@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import type { AuthService } from '@/features/auth/authService';
 
@@ -26,9 +26,11 @@ export function AppProviders({ authService, children }: AppProvidersProps) {
       }),
   );
 
+  const clearData = useCallback(() => queryClient.clear(), [queryClient]);
+
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider service={authService}>{children}</AuthProvider>
+      <AuthProvider service={authService} clearData={clearData}>{children}</AuthProvider>
     </QueryClientProvider>
   );
 }

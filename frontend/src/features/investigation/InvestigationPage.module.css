@@ -889,3 +889,8 @@
 
 /* Surfaces légèrement transparentes ; texte et contrôles restent opaques. */
 .card{background:linear-gradient(145deg,rgba(43,42,43,.78),rgba(13,13,14,.86));backdrop-filter:blur(10px)}
+@media(max-width:600px){
+ .page,.card,.bottomGrid,.decisionGrid{min-width:0;max-width:100%}
+ .tabsBar{max-width:100%;overflow-x:auto}
+ .tabBtn{white-space:nowrap;flex-shrink:0}
+}

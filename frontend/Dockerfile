@@ -7,8 +7,8 @@ COPY . .
 RUN npm run lint && npm test -- --maxWorkers=1
 
 # These settings are public and are compiled into the browser bundle.
-ARG VITE_USE_MOCKS=true
-ARG VITE_AUTH_MODE=demo
+ARG VITE_USE_MOCKS=false
+ARG VITE_AUTH_MODE=jwt
 ARG VITE_GRAFANA_URL=http://localhost:3000
 ENV VITE_USE_MOCKS=$VITE_USE_MOCKS \
     VITE_AUTH_MODE=$VITE_AUTH_MODE \

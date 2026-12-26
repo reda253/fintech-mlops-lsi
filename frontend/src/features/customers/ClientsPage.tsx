@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
 import { customersApi } from '@/api/customers';
+import { config } from '@/lib/config';
+import { useAuth } from '@/features/auth/AuthContext';
+import { can } from '@/lib/permissions';
 import type { Customer, CustomerListResponse } from '@/types/customer';
 import { MOCK_CUSTOMERS, MOCK_TOTAL } from './mockCustomers';
 import styles from './ClientsPage.module.css';
@@ -14,6 +17,7 @@ function initials(c: Customer) {
 
 export function ClientsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
@@ -25,11 +29,13 @@ export function ClientsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const [applied, setApplied] = useState({ name: '', city: '', state: 'Tous', cardLast4: '' });
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res: CustomerListResponse = await customersApi.list({
         q: applied.name || undefined,
@@ -44,6 +50,12 @@ export function ClientsPage() {
       setCustomers(res.items);
       setTotal(res.total);
     } catch {
+      if (!config.useMocks) {
+        setCustomers([]);
+        setTotal(0);
+        setLoadError(true);
+        return;
+      }
       const filtered = MOCK_CUSTOMERS.filter((c) => {
         const full = `${c.firstName} ${c.lastName}`.toLowerCase();
         if (applied.name && !full.includes(applied.name.toLowerCase())) return false;
@@ -95,13 +107,13 @@ export function ClientsPage() {
         <div>
           <h1 className={styles.title}>Clients</h1>
           <p className={styles.subtitle}>
-            {total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} clients
+            {loadError ? 'Nombre de clients indisponible' : `${total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} clients`}
           </p>
         </div>
-        <Link to={PATHS.clientNew} className={styles.primaryBtn}>
+        {can(user?.role, 'customers:write') && <Link to={PATHS.clientNew} className={styles.primaryBtn}>
           <span className={styles.plusIcon} aria-hidden="true">+</span>
           Nouveau client
-        </Link>
+        </Link>}
       </header>
 
       <section className={styles.card}>
@@ -169,6 +181,8 @@ export function ClientsPage() {
             <tbody>
               {loading ? (
                 <tr><td className={styles.stateCell} colSpan={7}>Chargement des clients…</td></tr>
+              ) : loadError ? (
+                <tr><td className={styles.stateCell} colSpan={7} role="alert">Impossible de charger les clients. Réessayez plus tard.</td></tr>
               ) : customers.length === 0 ? (
                 <tr><td className={styles.stateCell} colSpan={7}>Aucun client ne correspond à votre recherche.</td></tr>
               ) : (
@@ -203,7 +217,7 @@ export function ClientsPage() {
 
         <footer className={styles.footer}>
           <p className={styles.footerText}>
-            {first}–{last} sur {total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} · tri : date de création
+            {loadError ? 'Données indisponibles' : <>{first}–{last} sur {total.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} · tri : date de création</>}
           </p>
           <div className={styles.pagination}>
             <div className={styles.selectWrap}>

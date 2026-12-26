@@ -55,8 +55,13 @@ export const routes: RouteObject[] = [
             children: [
               { path: PATHS.investigation, element: <InvestigationPage /> },
               { path: '/investigation/:transactionId', element: <InvestigationPage /> },
+            ],
+          },
+          {
+            element: <RequirePermission permission="reviews:read" />,
+            children: [
               { path: PATHS.reviews, element: <SmartReviewPage /> },
-              { path: '/reviews/:id', element: <InvestigationPage /> },
+              { path: '/reviews/:id', element: <SmartReviewPage /> },
             ],
           },
           {
