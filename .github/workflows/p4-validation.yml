@@ -28,6 +28,9 @@ on:
       - 'deploy/network/**'
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 concurrency:
   group: p4-validation-${{ github.event.pull_request.number || 'publication' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
