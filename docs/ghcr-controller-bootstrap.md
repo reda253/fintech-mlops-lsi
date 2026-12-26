@@ -93,3 +93,14 @@ A revoked credential or denied package grant is a deployment blocker.
 
 Sources: [GHCR credentials](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry),
 [Kubernetes private image pulls](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/).
+
+
+## PostSync validation image — separate publication
+
+The existing `.github/workflows/p4-validation.yml` now supports a manual, confirmed main-only publication by `reda253`. Pull requests only build/test/scan; they never receive package write permission. After reviewed merge, Reda can select this workflow on main and explicitly confirm publication. Do not dispatch it before that approval.
+
+The build uses the existing allowlisted source context, pinned Python base and checksummed offline APK lock. The actual non-root image runs the isolated HTTP/business fixture tests. HIGH/CRITICAL vulnerability scans and all-severity secret scans block publication. The publication job loads the successful same-run artifact rather than rebuilding it, verifies source hashes and local image config ID, refuses an existing commit tag and nonprivate packages, then pushes `ghcr.io/reda253/fintech-mlops-lsi/validation/postsync:postsync-<full-main-sha>` with only the ephemeral repository GITHUB_TOKEN. Main is rechecked immediately before the push.
+
+After push it extracts the manifest digest, pulls the digest reference, verifies that its config matches the tested image and that package visibility is private, then repeats vulnerability/secret scans on the pulled archive. Evidence artifacts: `postsync-pre-scans-<run>-<attempt>`, `postsync-image-<run>-<attempt>` and `postsync-publication-<run>-<attempt>`. Scan exports are sanitized; credentials and raw secret matches are not uploaded. A failed post-push scan leaves a published candidate which must NOT be adopted; no automatic deletion or tag overwrite is performed.
+
+No deployment reference is changed by publication. Only after all post-pull checks and review, propose a distinct digest-reference update to `deploy/gitops/validation/postsync.json`, with the reviewed private imagePullSecret and appropriate pull policy in the namespace executing the hook. Keep the existing local `imagePullPolicy: Never` configuration lab-only until then. Prepare namespace-local read-only credentials out of band as described above; do not include a token in Git, PR comments, workflow inputs or command arguments.
