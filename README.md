@@ -277,6 +277,40 @@ docker compose config --quiet
 
 Cette commande vérifie la configuration ; elle ne démarre aucun service. Consulter les guides avant tout démarrage : les ports, volumes, services actifs et variables diffèrent selon les scénarios. Ne jamais publier de secrets dans Git ou dans les captures.
 
+### Démarrer la plateforme locale (Docker Compose)
+
+Le guide [`docs/local-platform.md`](docs/local-platform.md) décrit le lancement local : PostgreSQL, RabbitMQ, `ml-service` en mode `mock`, les services Spring Boot et le frontend Nginx (`http://127.0.0.1:8087`, qui relaie `/api/v1/...` vers la Gateway).
+
+Prérequis : Docker Compose 2.24.4 ou plus, Python 3.10 ou plus, OpenSSL, 6 Go de RAM libre et les fichiers Sparkov `fraudTrain.csv` et `fraudTest.csv`, conservés hors Git (`SPARKOV_DATA_DIR`).
+
+```bash
+python -B deploy/bootstrap/local_platform.py up
+python -B deploy/bootstrap/local_platform.py ps
+python -B deploy/bootstrap/local_platform.py stop   # conserve les volumes  
+```
+
+#### Validation locale du 23/12/2026
+
+Réalisée sur le commit `c3a9ed62`, avant l’intégration des PR `#172` et `#177`, dans un projet Compose isolé (`fintech-val`, PostgreSQL exposé sur le port `5433` par une surcharge locale non versionnée).
+
+| Vérification | Résultat observé |
+|---|---|
+| Démarrage | 11 conteneurs `healthy`, 999 clients chargés |
+| Accès | `/healthz` = `200` ; `/api/v1/customers` sans jeton = `401` |
+| Montants 100, 300 et 900 | `APPROUVEE`, `EN_REVUE`, `BLOQUEE` |
+| Audit et notifications | Événements d’audit et notifications reçus ; flux SSE ouvert (`200`) |
+| Revue humaine | Dossier créé (`OUVERTE`) ; la décision de l’analyste reste à valider |
+| `ml-service` arrêté | Aucune approbation automatique (`EN_ATTENTE`), puis réévaluation automatique en `REVUE` au redémarrage |
+| Arrêt puis redémarrage | Données conservées |
+
+#### Reste à valider
+
+- Rejouer le parcours sur la version actuelle de `main`, décision de revue comprise.
+- Sur `kind` : image E2E, ressources `p4-e2e-*`, Job `PostSync` et transaction `EN_REVUE` pour le modèle réel (en attente d’Omar).
+- Campagne de charge et de pannes (`C1` à `C9`, trois répétitions), avec métriques et vidéos.
+
+
+
 ### Accéder à Grafana Kubernetes
 
 Après installation et disponibilité du service Grafana :
