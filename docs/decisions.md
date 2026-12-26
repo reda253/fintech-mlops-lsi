@@ -452,3 +452,10 @@ remplace pas une promotion/rollback de bout en bout par Git (D20, `git revert`
 21 novembre 2026 existe). Le rapport D48 reste `registry_smoke=UNVERIFIED` et
 `promotion_ready=false` (artefact historique non réécrit). Responsable : P3
 (Omar) pour l'exécution, P1 (Reda) pour la décision.
+
+
+## Clarification §6.8 — deployment progress deadline (Reda approval, 26 December 2026)
+
+**Approved:** retain `progressDeadlineSeconds: 240` for the existing business Deployments instead of the original specification's 120 seconds. Reda approved this value: Java cold startup may take up to 150 seconds, followed by 10 seconds of stability, so 120 seconds can declare a healthy cold start failed before the expected startup/stability window completes. The 240-second deadline leaves 80 seconds beyond that 160-second window.
+
+This records the team's approved operating requirement; it is not a new benchmark measurement in this PR. Existing manifests already specify 240 seconds, so no Deployment, readiness probe, HPA, security check or business behavior is changed. PostSync and failure detection must use the deployed revision and observed conditions; the 240-second threshold does not itself prove availability or a successful rollback. This amendment supersedes only the 120-second progress-deadline value in §6.8, not the separate shutdown/toleration or experimental requirements.
