@@ -77,3 +77,41 @@ Once the named admin is verified, arrange individual accounts and remove the
 bootstrap references in a reviewed follow-up before removing their Secret.
 Do not rerun the old first-install bundle on the adopted cluster. Continuous
 sync, app-of-apps and rollback validation remain follow-up work for #40.
+
+
+## 26 December checkpoint — prepared, not adopted
+
+Exact inspected candidate Git revision: `376fc6853990eb721b2a061064924a104a20ca92`. This is the reviewed-source baseline for the inventory below, NOT an authorization to deploy the old image release. Publication and the final digest-reference PR will produce a new exact candidate; approve that full SHA before sync. Do not substitute a moving main branch in a recorded Argo diff.
+
+No recent private shared-cluster backup receipt was found at the inspected local `%LOCALAPPDATA%/fintech-backups` location. The existing PostgreSQL/MLflow restoration reports are historical scope-specific evidence, not a fresh complete pre-adoption backup. Do not create a supposedly current dump from the stopped cluster or substitute the separate Compose database. Required before cutover: approved writer-drain window, full fintech custom-format dump, private SHA256/copy receipt, original replica/scheduler state, backup of MLflow artifacts and sealing/signing/customer-HMAC material via protected handling, isolated restore with owners/ACL/Flyway and counts/checksums, D35 audit restrictions and one readiness probe on the copy. Use postgres-backup-restore.md; preserve source data/PVCs and never publish dumps or raw Secrets as CI artifacts. Recovery returns services to the ORIGINAL database and restores prior approved Git state; image rollback does not undo Flyway/account changes.
+
+A live Argo diff was NOT executed: shared cluster/controllers remain stopped and shared installation is unauthorized. After approved bootstrap and publication, the read-only comparison for the recorded SHA is:
+
+```powershell
+argocd app diff fintech-team --revision 376fc6853990eb721b2a061064924a104a20ca92
+```
+
+This command requires an already authorized private Argo connection and existing Application; do not register or sync an Application merely to obtain a diff. Recompute the diff at the NEW reviewed release SHA after updating digests. Preserve sanitized diff plus Argo exit status, current/target revisions, resource/PVC UIDs, managedFields and rollout headroom. Reject deletions, selector changes, Force/Replace/force-conflicts, unexpected namespace/ownership changes. Prune remains disabled on first adoption.
+
+### Full currently rendered workload-image inventory
+
+These are configured references, not freshly verified remote pull/scan receipts. Controller and PostSync final GHCR digests do not exist yet; no placeholder digest is invented.
+
+| Workload/container | Configured reference | Admission |
+|---|---|---|
+| fintech/api-gateway/app | ghcr.io/reda253/fintech-mlops-lsi/api-gateway@sha256:5267606552a6199b58afe1f2f4ffef0066b7cbd04f429a147d2edfaa20320147 | pinned, compatibility review required |
+| fintech/audit-service/app | ghcr.io/reda253/fintech-mlops-lsi/audit-service@sha256:f5b6f907b3368af2a76f2aefa89ccaf3005309035d18280c013f978369e3aa6d | pinned, compatibility review required |
+| fintech/auth-service/app | ghcr.io/reda253/fintech-mlops-lsi/auth-service@sha256:4fc8ca98421011b7b55405cc32ea5caddf00ddda41862dc05766a1a5e37af295 | pinned, compatibility review required |
+| fintech/customer-service/app | ghcr.io/reda253/fintech-mlops-lsi/customer-service@sha256:8d7a9f002e6932be50ea8821db498212968b9b2a8b9db82a649598709a595e87 | pinned, compatibility review required |
+| fintech/frontend/app | ghcr.io/reda253/fintech-mlops-lsi/frontend@sha256:b130b15f5cb3ec26504ce4e625775cd1a55bb2b3ed0a3f6ec95a41a8f3f78d53 | pinned, compatibility review required |
+| fintech/notification-service/app | ghcr.io/reda253/fintech-mlops-lsi/notification-service@sha256:30598c39d91074d8a57a83154d184e2409feff6df4d114f07ff25402316612a4 | pinned, compatibility review required |
+| fintech/risk-service/app | ghcr.io/reda253/fintech-mlops-lsi/risk-service@sha256:1d951ccc7048bd224e41ee72320a644cb471cc192b9e5904f4a8b0524e0fedb1 | pinned, compatibility review required |
+| fintech/transaction-service/app | ghcr.io/reda253/fintech-mlops-lsi/transaction-service@sha256:6a111692c00a5460633fb16f163524adcf85cc1c08fb3e7bc57fe847a44dd2f3 | pinned, compatibility review required |
+| ml/ml-service/init-cache-permissions | fintech-ml-service:dev | BLOCKED: mutable/unpublished reference |
+| ml/ml-service/ml-service | fintech-ml-service:dev | BLOCKED: mutable/unpublished reference |
+| data/postgres/postgres | fintech-postgres:REPLACE_WITH_COMMIT_SHA | BLOCKED: mutable/unpublished reference |
+| data/rabbitmq/rabbitmq | rabbitmq:4.3.6-management-alpine@sha256:3505b6096cdbc083bcc363e74366f575ecd0c1a55be4dadcbc60fa08e34647e1 | pinned, compatibility review required |
+
+The eight team-release application digests originate from source64b1d7d. Reconcile them with current Auth/Customer/Transaction/Risk/JWT/security requirements; immutable is not proof of compatibility. ML main/init and any other mutable references must be replaced only by reviewed real published receipts. Also require four final private controller digests, a separate PostSync digest and current approved MLflow/Traefik/CNI/monitoring identities. Upstream source digests in controller locks are not final published controller digests.
+
+Proposed staffed window: 28 December09:00–12:00 local time, after Hakima acceptance and explicit authorization of the memory/service transition. First30min admission/backup checks, next90min authorized bootstrap/diff/manual adoption, final60min health/data checks and controlled Git-sync evidence or approved recovery. Reda/P4 must confirm participants/time zone and authorization; no resource is changed by proposing the slot. If any receipt/diff/memory/security gate is missing, do not start cutover. Keep29December for authorized business HA/PostSync and30December for protected rollback, with31December as evidence/recovery buffer; performance/chaos cannot be promised before the31December deadline without separate admission and windows.

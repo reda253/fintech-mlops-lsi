@@ -160,3 +160,29 @@ open. PR152 stays Draft pending blocker resolution/review and actual remote CI.
 - Read-only GitHub inspection still returns 404 for team-rollback. Main has
   reviewed/CODEOWNER PR protection but no required strict revision guard yet.
   No environment, ruleset, bot secret or enable variable was configured here.
+
+
+## D24 administrator handoff - 26 December 2026
+
+Read-only inspection: current rollback_policy.py requires explicit actor membership, exact enabled string true, protected team-rollback environment and strict main checks. Variables TEAM_ROLLBACK_ENABLED / TEAM_ROLLBACK_ALLOWED_ACTORS and environment reads returned HTTP404 under the current identity; absence versus access cannot be distinguished. Visible ruleset24546034 requires one approval and CODEOWNER review, but rules/branches/main did not return a required_status_checks rule. Ruleset read did not expose bypass actors, so no administrative claim about their absence is made.
+
+### Exact identities - no inferred authorizations
+
+- Reda's confirmed login is reda253; proposed team-rollback environment reviewer: reda253.
+- validate-deploy-bot.yml / validate-deploy-bot-write.yml pin expected App slug fintech-deploy-bot-reda253 and derive fintech-deploy-bot-reda253[bot]. This is a configured expected identity, NOT proof of the credential currently mounted in the failure watcher. Public App lookup returned404; the App may be private/inaccessible.
+- DEPLOY_BOT_TOKEN in rollback.yml is a secret reference; its actual credential owner cannot be read from GitHub's secret API and was not inspected. git author fintech-deploy-bot is not an authenticated actor identity.
+- There is no VERIFIED current allowlist value. Reda must confirm the actual repository_dispatch sender from the approved App/token identity and a recorded GitHub event before setting a nonempty allowlist. Do not insert ASSIL-Dev1, reda253, github-actions[bot] or an invented bot because it appears in commit metadata.
+- If the confirmed sender really is the configured App, the proposed exact allowlist is fintech-deploy-bot-reda253[bot]. Approve/verify that identity first. A manually dispatched incident by reda253 cannot be approved by reda253 with prevent_self_review; use an approved distinct sender, not a self-review exception.
+
+### Required administration, instructions only
+
+1. Keep TEAM_ROLLBACK_ENABLED=false until all following gates pass. Settings -> Environments -> team-rollback: required reviewer reda253, prevent self-review enabled, administrator bypass disallowed. Deployment branches: custom selected branches, ONLY main, branch type; remove wildcard/tag entries. Do not relax repository PR requirements.
+2. Provision the approved environment-scoped DEPLOY_BOT_TOKEN for rollback branch/PR creation only, Contents write + Pull requests write on this repository, expiring/rotated per policy. Prefer an approved installation-token integration if separately implemented; current rollback.yml consumes a secret and does NOT automatically mint the token used in the separate App-validation workflows. No main bypass is needed for this credential. Configure the watcher dispatch credential out of band with its actual sender identity, least privilege and namespace/RBAC scopes; never share it in chat or workflow inputs.
+3. Settings -> Rules -> active main ruleset: retain one approving CODEOWNER PR, deletion/non-fast-forward protection and other existing required checks. ADD exact status context `Rollback PR revision guard`; enable Require branches to be up to date before merging (strict_required_status_checks_policy=true). Select its GitHub Actions source if available. The ordinary sandbox success does not prove an incident; keep this guard required for every PR (it is a no-op success on ordinary branches and validates rollback/* specially).
+4. Add repository variable TEAM_ROLLBACK_ALLOWED_ACTORS with the confirmed, comma-separated GitHub login(s), not display names or numeric IDs. After administrative review and a successful read-only activation policy check, set TEAM_ROLLBACK_ENABLED=true. Exact enable value is lowercase true; do not set it speculatively. Disabled remains false/absent.
+5. Verify via authorized admin read: environment contains required_reviewers with prevent_self_review=true, can_admins_bypass=false; deployment_branch_policy custom_branch_policies=true/protected_branches=false and single {name:main,type:branch}; main rules contain strict required status check and CODEOWNER review. Then run rollback_policy.py activation with the approved DISPATCH_ACTOR/ROLLBACK_ENABLED/ALLOWED_ACTORS and an authenticated read token, without repository_dispatch. Do not print any credential.
+6. Only with a separately approved controlled failed promotion, verify exact failed SHA, deduplication, protected approval by Reda, draft rollback PR and strict guard. Maintainer/CODEOWNER reviewed merge is separate; Argo recovery is after merge. Keep issue42 open until actual recovery and team demonstration.
+
+### Permanent main bypass assessment
+
+The D24 implementation itself does NOT depend on main bypass: git_rollback.py pushes only rollback/deployment-<full-failed-sha>, creates a draft PR and never merges or pushes main. Its strict checks reject stale/unrelated promotions. The separate legacy validate-deploy-bot-write.yml still contains an explicitly confirmed direct HEAD:main write probe; that probe would depend on configured write/bypass rights and must NOT be triggered as part of D24 preparation. validate-deploy-bot.yml only checks App access. No cd-main.yml exists in the inspected main workflow tree. Therefore a permanent bypass is not justified by D24, and an operational automatic application promotion-to-Git path still needs its own reviewed, protected-PR validation. No protection or legacy workflow was changed here.
