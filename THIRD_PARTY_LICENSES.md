@@ -61,3 +61,29 @@ Argo's Debian/Ubuntu base, Dex/Sealed Secrets bases, updated OS archives, static
 6. After actual publication, fresh empty Docker config performs anonymous pull by immutable digest; verify content/provenance and final vulnerability/secret reports. This validation is PENDING until real publication.
 
 Authoritative obligations: https://www.gnu.org/licenses/gpl-3.0.html (sections4-6), https://www.gnu.org/licenses/agpl-3.0.html (sections6,13); Redis upstream LICENSE.txt and README at the pinned commit. This is an engineering compliance inventory, not an assertion of legal compatibility.
+
+
+## Verified source-material follow-up
+
+Tracked source-evidence/materials.json identifies the available immutable archives, local build inputs and unresolved mappings; modifications.json records fourteen upstream-versus-frozen Go manifest pairs with exact hashes. Twelve changed manifests are retained as six go.mod patches in source-evidence/patches/ and original/frozen standard go.sum pairs in source-evidence/manifests/. The checksum files preserve their exact bytes; they are not API keys and no secret-scanner exclusions were added. The retained rebuild.sh/validation/run.sh supply the actual compiler flags, code-generation/build commands, pinned builder and UI integrity change; they are part of the required source material, not optional documentation.
+
+The cached Argo archive d5ba9c70b132362cdc7e0ee498419102dae8f6c0afb17d08f73caee3ad97418d, Helm17a502a858f54a149149ca6a681b6637626896403540e4b94d01322422f0a6b2 and Argo UI b323579fc70bc42dffa9a698d8870ae1bc12f2adb9baa3b59ec4618c82416c6c were rehashed against the locks: MATCH. An unpublished partial source kit was assembled locally from those archives, recipes, locks, modifications and retained licenses; its status is INCOMPLETE and it is not the required final corresponding-source delivery.
+
+Redis core554429ff13371da49a534a39d2328754f49efd0b actually declares these module references (small upstream Makefiles/common.mk retained under third_party/source-evidence/redis-8.6.4):
+
+| Module binary | Declared source tag | Exact resolved source commit |
+|---|---|---|
+| redisearch.so | v8.6.8 | 03edbf8abd587b8e11731dcc23f9e6ae97ee45b9 |
+| rejson.so | v8.6.0 | 107144fd2c0a6b325108352bf83ed6e6f731a20f |
+| redisbloom.so | v8.6.2 | 60c96b3f11dcf71d4707137a3452bbb6941493dd |
+| redistimeseries.so | v8.6.2 | 5d7c61c9f861b5cb83989463595c2c9f6b2bfe63 |
+
+The four upstream license texts are retained and hashed in sources.json. They retain per-file exceptions and offer licensing alternatives; these core-declared references are not independently proven build commits of the measured .so files. Actual module binary hashes and the cached Redis image identity are in materials.json. No matching build attestation or Intel optimisation flags were available. Do not replace this gap with a version-name assumption.
+
+Exact external inputs still required: the final controller OCI image(s) or equivalent complete filesystem/SBOM/build-source attestations; PR166 artifact retained scan/config/UI/binary summaries but not a full OCI image, and its image config6d21e83f65934d8a4fece296f2a083f3c0efe1731de2708d87c6d3c3dad0faf9 is not in the local daemon. Also required are corresponding source/build manifests for the exact inherited and updated APK/DEB packages, Redis module linkage/flags, canonical Pebble release build/dependency mapping, and the actually shipped transitive Go/JS/Rust source/notices. Known public dependencies can be collected once these image/build identities are established; blindly collecting similarly named source archives is not proof of correspondence.
+
+No legal clearance or gate state was changed. A new image build is not required merely to generate this documentation; if the exact final OCI bytes have not been retained anywhere, the owner must provide a retained export/source receipt or authorize the minimum necessary recovery/rebuild. Do not silently replace the approved image with a different local candidate.
+
+### First-publication procedure check
+
+The normal publishers cannot bootstrap an absent package: 404/private/internal all fail before push, and their least-privilege tokens never change visibility. Therefore simply clicking the normal workflow is NOT a first-publication procedure. After corresponding-source clearance, Reda must separately authorize controlled bootstrap under these same five names: verify candidate bytes, notices and source delivery, seed the reviewed candidate privately with an appropriate owner-controlled tool, inspect its actual state, then deliberately make only that reviewed package public. Do not reuse production commit tags during seeding. The standard workflow can subsequently verify the existing public package, refuse tag conflicts, publish reviewed bytes and perform credential-free digest pulls/scans. If owner-controlled bootstrap cannot establish this state, remain blocked; never relax absent-package rejection or expose unreviewed bytes to break the cycle. No bootstrap, visibility change or source publication was executed here.

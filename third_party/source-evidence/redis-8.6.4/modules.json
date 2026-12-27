@@ -1,0 +1,49 @@
+{
+  "core_commit": "554429ff13371da49a534a39d2328754f49efd0b",
+  "modules": [
+    {
+      "component": "redisearch",
+      "version": "v8.6.8",
+      "repository": "https://github.com/redisearch/redisearch",
+      "source_ref": "03edbf8abd587b8e11731dcc23f9e6ae97ee45b9",
+      "license_url": "https://raw.githubusercontent.com/redisearch/redisearch/03edbf8abd587b8e11731dcc23f9e6ae97ee45b9/LICENSE.txt",
+      "license_file": "third_party/licenses/redisearch.txt",
+      "license_sha256": "687cf11cd8538290d735da43bca5e87728ef1042c20a80336191ca74d5c58e01",
+      "source_archive": "https://codeload.github.com/redisearch/redisearch/tar.gz/03edbf8abd587b8e11731dcc23f9e6ae97ee45b9",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    },
+    {
+      "component": "redisjson",
+      "version": "v8.6.0",
+      "repository": "https://github.com/redisjson/redisjson",
+      "source_ref": "107144fd2c0a6b325108352bf83ed6e6f731a20f",
+      "license_url": "https://raw.githubusercontent.com/redisjson/redisjson/107144fd2c0a6b325108352bf83ed6e6f731a20f/LICENSE.txt",
+      "license_file": "third_party/licenses/redisjson.txt",
+      "license_sha256": "33baef810939db0af57f7279633eb9aebda5effc73eef1e177e4e0aaeffc60b6",
+      "source_archive": "https://codeload.github.com/redisjson/redisjson/tar.gz/107144fd2c0a6b325108352bf83ed6e6f731a20f",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    },
+    {
+      "component": "redisbloom",
+      "version": "v8.6.2",
+      "repository": "https://github.com/redisbloom/redisbloom",
+      "source_ref": "60c96b3f11dcf71d4707137a3452bbb6941493dd",
+      "license_url": "https://raw.githubusercontent.com/redisbloom/redisbloom/60c96b3f11dcf71d4707137a3452bbb6941493dd/LICENSE.txt",
+      "license_file": "third_party/licenses/redisbloom.txt",
+      "license_sha256": "33baef810939db0af57f7279633eb9aebda5effc73eef1e177e4e0aaeffc60b6",
+      "source_archive": "https://codeload.github.com/redisbloom/redisbloom/tar.gz/60c96b3f11dcf71d4707137a3452bbb6941493dd",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    },
+    {
+      "component": "redistimeseries",
+      "version": "v8.6.2",
+      "repository": "https://github.com/redistimeseries/redistimeseries",
+      "source_ref": "5d7c61c9f861b5cb83989463595c2c9f6b2bfe63",
+      "license_url": "https://raw.githubusercontent.com/redistimeseries/redistimeseries/5d7c61c9f861b5cb83989463595c2c9f6b2bfe63/LICENSE.txt",
+      "license_file": "third_party/licenses/redistimeseries.txt",
+      "license_sha256": "33baef810939db0af57f7279633eb9aebda5effc73eef1e177e4e0aaeffc60b6",
+      "source_archive": "https://codeload.github.com/redistimeseries/redistimeseries/tar.gz/5d7c61c9f861b5cb83989463595c2c9f6b2bfe63",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    }
+  ]
+}

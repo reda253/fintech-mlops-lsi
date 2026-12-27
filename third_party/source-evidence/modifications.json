@@ -1,0 +1,163 @@
+[
+  {
+    "component": "git-lfs",
+    "file": "go.mod",
+    "source_ref": "a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65",
+    "upstream_url": "https://raw.githubusercontent.com/git-lfs/git-lfs/a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65/go.mod",
+    "upstream_sha256": "1e49cefcb4dbbc4bfde9d4a7a0a37bb4cf2a54c3bf3257f9260a1f48b1efc441",
+    "frozen_file": "deploy/images/gitops-controllers/modules/git-lfs/go.mod",
+    "frozen_sha256": "39a987d634951c788fd4d86dabf2d727bf15f4db5b05cd4810dd8bdf560d6888",
+    "patch": "third_party/source-evidence/patches/git-lfs-go.mod.patch"
+  },
+  {
+    "component": "git-lfs",
+    "file": "go.sum",
+    "source_ref": "a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65",
+    "upstream_url": "https://raw.githubusercontent.com/git-lfs/git-lfs/a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65/go.sum",
+    "upstream_sha256": "ab3a5964f3ece633513e08d706105e0fbb7e84f9c05d7c3979f67404147b0a63",
+    "frozen_file": "deploy/images/gitops-controllers/modules/git-lfs/go.sum",
+    "frozen_sha256": "a260c0ebc358c677a5d9ea1e63fe20ac83937bdde5c13f09a8cd00372f153941",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/git-lfs/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/git-lfs/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  },
+  {
+    "component": "kustomize",
+    "file": "kustomize/go.mod",
+    "source_ref": "6e4452f7b136fb9a261afe60830867a875183a71",
+    "upstream_url": "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/6e4452f7b136fb9a261afe60830867a875183a71/kustomize/go.mod",
+    "upstream_sha256": "7247c86af5977fd5b0ea0b2f48efbc2c3a1d883b09411a6d9db6dee34b822bb3",
+    "frozen_file": "deploy/images/gitops-controllers/modules/kustomize/go.mod",
+    "frozen_sha256": "7247c86af5977fd5b0ea0b2f48efbc2c3a1d883b09411a6d9db6dee34b822bb3",
+    "patch": null
+  },
+  {
+    "component": "kustomize",
+    "file": "kustomize/go.sum",
+    "source_ref": "6e4452f7b136fb9a261afe60830867a875183a71",
+    "upstream_url": "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/6e4452f7b136fb9a261afe60830867a875183a71/kustomize/go.sum",
+    "upstream_sha256": "7833b42d89754eb83a7a9325c4a1f79915ff5b25a52b75869d19895e3048b627",
+    "frozen_file": "deploy/images/gitops-controllers/modules/kustomize/go.sum",
+    "frozen_sha256": "7833b42d89754eb83a7a9325c4a1f79915ff5b25a52b75869d19895e3048b627",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/kustomize/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/kustomize/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  },
+  {
+    "component": "sealed-secrets",
+    "file": "go.mod",
+    "source_ref": "51799eb6dd970239e356c1ccffd354fe74408700",
+    "upstream_url": "https://raw.githubusercontent.com/bitnami-labs/sealed-secrets/51799eb6dd970239e356c1ccffd354fe74408700/go.mod",
+    "upstream_sha256": "ada671adb2cc08fc0ebc5e068214096560cb38167a306177cf63cb6ef3fa3601",
+    "frozen_file": "deploy/images/gitops-controllers/modules/sealed-secrets/go.mod",
+    "frozen_sha256": "920c6f3bd9ca19b821517ecb8bc2c184e747fbe2b1db12733652e3d609cccd0b",
+    "patch": "third_party/source-evidence/patches/sealed-secrets-go.mod.patch"
+  },
+  {
+    "component": "sealed-secrets",
+    "file": "go.sum",
+    "source_ref": "51799eb6dd970239e356c1ccffd354fe74408700",
+    "upstream_url": "https://raw.githubusercontent.com/bitnami-labs/sealed-secrets/51799eb6dd970239e356c1ccffd354fe74408700/go.sum",
+    "upstream_sha256": "882a6cc5a7b66c8d67ead5c8bf80c80f3131ae030e140098e4e769371196d632",
+    "frozen_file": "deploy/images/gitops-controllers/modules/sealed-secrets/go.sum",
+    "frozen_sha256": "e7373520c232c1b4b111c580872669613159d28633847906e9e2e310522a9f0d",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/sealed-secrets/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/sealed-secrets/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  },
+  {
+    "component": "dex",
+    "file": "go.mod",
+    "source_ref": "75eb19238e10fc4750e7efb05a4031b254b04029",
+    "upstream_url": "https://raw.githubusercontent.com/dexidp/dex/75eb19238e10fc4750e7efb05a4031b254b04029/go.mod",
+    "upstream_sha256": "578dac56cf9639e1ed8247d7255470c4b3e7d8586a1d9fa3cf5dc7f046211f1f",
+    "frozen_file": "deploy/images/gitops-controllers/modules/dex/go.mod",
+    "frozen_sha256": "39f715ca6eeb7e2a294698f1864c1399b496a5c02ee7470c5ede374360a7b882",
+    "patch": "third_party/source-evidence/patches/dex-go.mod.patch"
+  },
+  {
+    "component": "dex",
+    "file": "go.sum",
+    "source_ref": "75eb19238e10fc4750e7efb05a4031b254b04029",
+    "upstream_url": "https://raw.githubusercontent.com/dexidp/dex/75eb19238e10fc4750e7efb05a4031b254b04029/go.sum",
+    "upstream_sha256": "055cb031523fd4d41b0eb8dda5dff2bae5598a4fa7a11760b3fa8b9749a38e11",
+    "frozen_file": "deploy/images/gitops-controllers/modules/dex/go.sum",
+    "frozen_sha256": "7196f1a7c8995a27c64d8d727355b8b4faceba27440b797eb71ee77e35b3fbe5",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/dex/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/dex/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  },
+  {
+    "component": "gomplate",
+    "file": "go.mod",
+    "source_ref": "117c916d306b2239081656622f00b802c82c16a0",
+    "upstream_url": "https://raw.githubusercontent.com/hairyhenderson/gomplate/117c916d306b2239081656622f00b802c82c16a0/go.mod",
+    "upstream_sha256": "9a943ec7ae5888b40dfbe3922bbb95b48070f8a6e975a8275335ede3afe1d677",
+    "frozen_file": "deploy/images/gitops-controllers/modules/gomplate/go.mod",
+    "frozen_sha256": "0c560b446cae4dba602aea624cad85d8ac676edc957f27d23dc8b4e2dbf38cde",
+    "patch": "third_party/source-evidence/patches/gomplate-go.mod.patch"
+  },
+  {
+    "component": "gomplate",
+    "file": "go.sum",
+    "source_ref": "117c916d306b2239081656622f00b802c82c16a0",
+    "upstream_url": "https://raw.githubusercontent.com/hairyhenderson/gomplate/117c916d306b2239081656622f00b802c82c16a0/go.sum",
+    "upstream_sha256": "ebe09530ef5257916506707b96895d2672a13c7e6649dc6eca1cfe311c53d2c3",
+    "frozen_file": "deploy/images/gitops-controllers/modules/gomplate/go.sum",
+    "frozen_sha256": "9fa82e1e20e9c48c2677c58544772f054a0af615f68ee14ae3f30e22e44be5da",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/gomplate/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/gomplate/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  },
+  {
+    "component": "argocd",
+    "file": "go.mod",
+    "source_ref": "3d73af9026d331c8f939192cf76d7114dd39d8b7",
+    "upstream_url": "https://raw.githubusercontent.com/argoproj/argo-cd/3d73af9026d331c8f939192cf76d7114dd39d8b7/go.mod",
+    "upstream_sha256": "35ae7f59afafea3bbd2fa69f3419d0ce706c01624267d124443c32e5fbabf0ed",
+    "frozen_file": "deploy/images/gitops-controllers/validation/argocd/go.mod",
+    "frozen_sha256": "b5e89355713e9077996229660aac4dfe949730fd83ec2957d90100b2606d4936",
+    "patch": "third_party/source-evidence/patches/argocd-go.mod.patch"
+  },
+  {
+    "component": "argocd",
+    "file": "go.sum",
+    "source_ref": "3d73af9026d331c8f939192cf76d7114dd39d8b7",
+    "upstream_url": "https://raw.githubusercontent.com/argoproj/argo-cd/3d73af9026d331c8f939192cf76d7114dd39d8b7/go.sum",
+    "upstream_sha256": "6c7f4643f584a7777d6f57172a0f916590658cb84e8b7720719b632f9acb8101",
+    "frozen_file": "deploy/images/gitops-controllers/validation/argocd/go.sum",
+    "frozen_sha256": "62093107fff83895de0ceededbc2d7611451fd2cbb0918681f3f5545c454a151",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/argocd/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/argocd/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  },
+  {
+    "component": "helm",
+    "file": "go.mod",
+    "source_ref": "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+    "upstream_url": "https://raw.githubusercontent.com/helm/helm/cd79a8946f4c14b5c153fe988f14d0b2fe32f11c/go.mod",
+    "upstream_sha256": "9bd54fd2c532fedead8c34bdc5d77361f24d5b995037deb40d776225ca7493e2",
+    "frozen_file": "deploy/images/gitops-controllers/validation/helm/go.mod",
+    "frozen_sha256": "2afeda9e4dcfa56f5eb0bd98eb8ca5bfaf6072fa83f38239313833b1173ee03f",
+    "patch": "third_party/source-evidence/patches/helm-go.mod.patch"
+  },
+  {
+    "component": "helm",
+    "file": "go.sum",
+    "source_ref": "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+    "upstream_url": "https://raw.githubusercontent.com/helm/helm/cd79a8946f4c14b5c153fe988f14d0b2fe32f11c/go.sum",
+    "upstream_sha256": "6590ebb62d68349b65beea8207d179ebf7c7b1992e6913885d0804e8eb01cd01",
+    "frozen_file": "deploy/images/gitops-controllers/validation/helm/go.sum",
+    "frozen_sha256": "cc3fdd88350e90de1690cc791fcca422968acf2b012dc06a5a434dfc0462329a",
+    "patch": null,
+    "upstream_copy": "third_party/source-evidence/manifests/helm/upstream/go.sum",
+    "frozen_copy": "third_party/source-evidence/manifests/helm/frozen/go.sum",
+    "comparison_format": "standard Go module checksum manifests, unmodified bytes"
+  }
+]
