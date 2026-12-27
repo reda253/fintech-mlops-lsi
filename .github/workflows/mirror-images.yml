@@ -89,19 +89,21 @@ jobs:
       - name: Require all four pre-publication vulnerability and secret scans
         run: |
           for component in argocd redis dex sealed-secrets; do
-            trivy image --input "$RUNNER_TEMP/$component.tar" --scanners vuln,secret \
+            trivy image --input "$RUNNER_TEMP/$component.tar" --scanners vuln \
               --severity HIGH,CRITICAL --exit-code 1 --format json --output "reports/$component-pre.json"
+            trivy image --input "$RUNNER_TEMP/$component.tar" --scanners secret --exit-code 1 \
+              --format json --output "reports/$component-pre-secret.json"
           done
       - name: Authenticate GHCR using only the ephemeral repository GITHUB_TOKEN
         env:
           GHCR_TOKEN: ${{ github.token }}
           GHCR_ACTOR: ${{ github.actor }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
-      - name: Recheck main, private visibility and absence of all four commit tags
+      - name: Recheck main, approved public visibility and absence of all four commit tags
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B deploy/bootstrap/mirror_images.py preflight
-      - name: Publish once, pull exact digests, verify identity/privacy and rescan
+      - name: Publish once, pull exact digests, verify identity/public visibility and rescan
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -112,20 +114,24 @@ jobs:
             digest=$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size:.*$/\1/p' "receipts/$component-push.txt")
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             ref="${image%:*}@$digest"
-            docker pull "$ref"
+            mkdir -p "$RUNNER_TEMP/anonymous-pull"
+            printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/anonymous-pull/config.json"
+            docker --config "$RUNNER_TEMP/anonymous-pull" pull "$ref"
             test "$(docker image inspect "$ref" --format '{{.Id}}')" = "$(cat "receipts/$component-local-id.txt")"
-            python3 -B deploy/bootstrap/mirror_images.py private --component "$component"
+            python3 -B deploy/bootstrap/mirror_images.py public --component "$component"
             docker save "$ref" -o "$RUNNER_TEMP/$component-pulled.tar"
-            trivy image --input "$RUNNER_TEMP/$component-pulled.tar" --scanners vuln,secret \
+            trivy image --input "$RUNNER_TEMP/$component-pulled.tar" --scanners vuln \
               --severity HIGH,CRITICAL --exit-code 1 --format json --output "reports/$component-post.json"
+            trivy image --input "$RUNNER_TEMP/$component-pulled.tar" --scanners secret --exit-code 1 \
+              --format json --output "reports/$component-post-secret.json"
             printf '%s\n' "$ref" > "receipts/$component-ref.txt"
           done
-          echo 'Four private controller digests pulled and rescanned. No Kubernetes deployment.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Four public controller digests pulled and rescanned. No Kubernetes deployment.' >> "$GITHUB_STEP_SUMMARY"
       - name: Retain allowlisted evidence only
         if: always()
         run: |
           mkdir -p receipts
-          for report in reports/*-pre.json reports/*-post.json; do
+          for report in reports/*.json; do
             if test -f "$report"; then
               python3 -B deploy/bootstrap/controller_scan_summary.py --input "$report" --output "receipts/$(basename "$report")"
             fi

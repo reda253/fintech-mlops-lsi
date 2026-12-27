@@ -3,6 +3,7 @@ import argparse
 import base64
 import json
 import os
+from pathlib import Path
 import re
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
@@ -36,18 +37,17 @@ def main_current(env, opener):
     if read(request, opener)['object']['sha'] != env['GITHUB_SHA']:
         raise ValueError('Main advanced: owner must review a new run')
 
-def private(component, credential, opener, allow_absent=True):
+def public(component, credential, opener):
     if component not in COMPONENTS:
         raise ValueError('Unreviewed controller')
     name = quote(REPOSITORY.split('/',1)[1]+'/controllers/'+component,safe='')
     request = Request('https://api.github.com/users/reda253/packages/container/'+name,
                       headers={'Authorization':'Bearer '+credential,'Accept':'application/vnd.github+json'})
     try:
-        if read(request, opener).get('visibility') != 'private':
-            raise ValueError('Package must be private; do not change its visibility')
+        if read(request, opener).get('visibility') != 'public':
+            raise ValueError('Approved package must already be public; no automatic visibility change')
     except HTTPError as error:
-        if error.code != 404 or not allow_absent:
-            raise ValueError('Private-package visibility unverified, HTTP'+str(error.code)) from None
+        raise ValueError('Public package must be bootstrapped/reviewed before push, HTTP'+str(error.code)) from None
 
 def absent(component, tag, actor, credential, opener):
     repository=REPOSITORY+'/controllers/'+component
@@ -64,19 +64,32 @@ def absent(component, tag, actor, credential, opener):
         if error.code != 404:
             raise ValueError('Tag preflight failed, HTTP'+str(error.code)) from None
 
+def redistribution_ready():
+    policy = json.loads((Path(__file__).resolve().parents[2] /
+                         'deploy/images/gitops-controllers/redistribution.json').read_text())
+    expected = {'validation/postsync', *("controllers/" + c for c in COMPONENTS)}
+    if (set(policy.get('packages', [])) != expected
+            or policy.get('status') != 'reviewed-ready'
+            or not re.fullmatch('[a-f0-9]{40}', policy.get('reviewed_commit') or '')
+            or not policy.get('corresponding_source_url', '').startswith('https://')
+            or not re.fullmatch('[a-f0-9]{64}', policy.get('corresponding_source_sha256', ''))):
+        raise ValueError('Redistribution blocked: reviewed notices/corresponding-source receipt required')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('mode',choices=['guard','preflight','private'])
+    p.add_argument('mode',choices=['guard','preflight','public'])
     p.add_argument('--component',choices=COMPONENTS)
     a=p.parse_args();env=os.environ;tag=identity(env);opener=build_opener(NoRedirect())
+    redistribution_ready()
     main_current(env,opener)
     if a.mode=='preflight':
         for component in COMPONENTS:
-            private(component,env['GH_TOKEN'],opener)
+            public(component,env['GH_TOKEN'],opener)
             absent(component,tag,env['GITHUB_ACTOR'],env['GH_TOKEN'],opener)
-    elif a.mode=='private':
+    elif a.mode=='public':
         if not a.component:p.error('component required')
-        private(a.component,env['GH_TOKEN'],opener,allow_absent=False)
+        public(a.component,env['GH_TOKEN'],opener)
     print('Mirror '+a.mode+' verified; no registry write by this guard')
 
 if __name__=='__main__':main()

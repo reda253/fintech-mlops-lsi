@@ -1,0 +1,177 @@
+{
+  "status": "incomplete-do-not-distribute",
+  "reference_commit": "0c7723c78c383b5cb9b126a6f0a6c641b1958c8e",
+  "sources": [
+    {
+      "component": "git-lfs",
+      "source_ref": "a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65",
+      "source_url": "https://codeload.github.com/git-lfs/git-lfs/tar.gz/a662a6dbfedf706cfa9fc7a5b7bcc7ba2e2c8a65",
+      "archive_sha256": "877b54ae20ca32ce37cb33c826e7710143cc71895f7c67a60a69b570a335ad2c",
+      "modifications": "modifications.json",
+      "transitive_sources": "All modules selected by frozen go.mod/go.sum, with their licenses/source bytes still required"
+    },
+    {
+      "component": "kustomize",
+      "source_ref": "6e4452f7b136fb9a261afe60830867a875183a71",
+      "source_url": "https://codeload.github.com/kubernetes-sigs/kustomize/tar.gz/6e4452f7b136fb9a261afe60830867a875183a71",
+      "archive_sha256": "fc50a1bd236e352a4a2d0b7ebc7f52d63c50db62e18d5b303e8c587016172793",
+      "modifications": "modifications.json",
+      "transitive_sources": "All modules selected by frozen go.mod/go.sum, with their licenses/source bytes still required"
+    },
+    {
+      "component": "sealed-secrets",
+      "source_ref": "51799eb6dd970239e356c1ccffd354fe74408700",
+      "source_url": "https://codeload.github.com/bitnami-labs/sealed-secrets/tar.gz/51799eb6dd970239e356c1ccffd354fe74408700",
+      "archive_sha256": "b8af6878a39ea8fd7460de9090778eefa50266498446fb3934e864355bf58f7b",
+      "modifications": "modifications.json",
+      "transitive_sources": "All modules selected by frozen go.mod/go.sum, with their licenses/source bytes still required"
+    },
+    {
+      "component": "dex",
+      "source_ref": "75eb19238e10fc4750e7efb05a4031b254b04029",
+      "source_url": "https://codeload.github.com/dexidp/dex/tar.gz/75eb19238e10fc4750e7efb05a4031b254b04029",
+      "archive_sha256": "b5b0d6d2ffb0c4596dda7144593e6009cf2c37f0e3b8551805d09d84bbc3fb95",
+      "modifications": "modifications.json",
+      "transitive_sources": "All modules selected by frozen go.mod/go.sum, with their licenses/source bytes still required"
+    },
+    {
+      "component": "gomplate",
+      "source_ref": "117c916d306b2239081656622f00b802c82c16a0",
+      "source_url": "https://codeload.github.com/hairyhenderson/gomplate/tar.gz/117c916d306b2239081656622f00b802c82c16a0",
+      "archive_sha256": "47cf3c43ef29320c4817e9bbb06581b14f1476b7a7a3ba1c31e547bb62afbd83",
+      "modifications": "modifications.json",
+      "transitive_sources": "All modules selected by frozen go.mod/go.sum, with their licenses/source bytes still required"
+    },
+    {
+      "component": "argocd",
+      "source_ref": "3d73af9026d331c8f939192cf76d7114dd39d8b7",
+      "source_url": "https://codeload.github.com/argoproj/argo-cd/tar.gz/3d73af9026d331c8f939192cf76d7114dd39d8b7",
+      "archive_sha256": "d5ba9c70b132362cdc7e0ee498419102dae8f6c0afb17d08f73caee3ad97418d",
+      "modifications": "modifications.json",
+      "transitive_sources": "Go modules; Argo UI and pnpm lock dependencies require complete notices/source where applicable"
+    },
+    {
+      "component": "helm",
+      "source_ref": "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+      "source_url": "https://codeload.github.com/helm/helm/tar.gz/cd79a8946f4c14b5c153fe988f14d0b2fe32f11c",
+      "archive_sha256": "17a502a858f54a149149ca6a681b6637626896403540e4b94d01322422f0a6b2",
+      "modifications": "modifications.json",
+      "transitive_sources": "Go modules; Argo UI and pnpm lock dependencies require complete notices/source where applicable"
+    }
+  ],
+  "redis_core_ref": "554429ff13371da49a534a39d2328754f49efd0b",
+  "redis_modules": [
+    {
+      "component": "redisearch",
+      "version": "v8.6.8",
+      "repository": "https://github.com/redisearch/redisearch",
+      "source_ref": "03edbf8abd587b8e11731dcc23f9e6ae97ee45b9",
+      "license_url": "https://raw.githubusercontent.com/redisearch/redisearch/03edbf8abd587b8e11731dcc23f9e6ae97ee45b9/LICENSE.txt",
+      "license_file": "third_party/licenses/redisearch.txt",
+      "license_sha256": "687cf11cd8538290d735da43bca5e87728ef1042c20a80336191ca74d5c58e01",
+      "source_archive": "https://codeload.github.com/redisearch/redisearch/tar.gz/03edbf8abd587b8e11731dcc23f9e6ae97ee45b9",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    },
+    {
+      "component": "redisjson",
+      "version": "v8.6.0",
+      "repository": "https://github.com/redisjson/redisjson",
+      "source_ref": "107144fd2c0a6b325108352bf83ed6e6f731a20f",
+      "license_url": "https://raw.githubusercontent.com/redisjson/redisjson/107144fd2c0a6b325108352bf83ed6e6f731a20f/LICENSE.txt",
+      "license_file": "third_party/licenses/redisjson.txt",
+      "license_sha256": "33baef810939db0af57f7279633eb9aebda5effc73eef1e177e4e0aaeffc60b6",
+      "source_archive": "https://codeload.github.com/redisjson/redisjson/tar.gz/107144fd2c0a6b325108352bf83ed6e6f731a20f",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    },
+    {
+      "component": "redisbloom",
+      "version": "v8.6.2",
+      "repository": "https://github.com/redisbloom/redisbloom",
+      "source_ref": "60c96b3f11dcf71d4707137a3452bbb6941493dd",
+      "license_url": "https://raw.githubusercontent.com/redisbloom/redisbloom/60c96b3f11dcf71d4707137a3452bbb6941493dd/LICENSE.txt",
+      "license_file": "third_party/licenses/redisbloom.txt",
+      "license_sha256": "33baef810939db0af57f7279633eb9aebda5effc73eef1e177e4e0aaeffc60b6",
+      "source_archive": "https://codeload.github.com/redisbloom/redisbloom/tar.gz/60c96b3f11dcf71d4707137a3452bbb6941493dd",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    },
+    {
+      "component": "redistimeseries",
+      "version": "v8.6.2",
+      "repository": "https://github.com/redistimeseries/redistimeseries",
+      "source_ref": "5d7c61c9f861b5cb83989463595c2c9f6b2bfe63",
+      "license_url": "https://raw.githubusercontent.com/redistimeseries/redistimeseries/5d7c61c9f861b5cb83989463595c2c9f6b2bfe63/LICENSE.txt",
+      "license_file": "third_party/licenses/redistimeseries.txt",
+      "license_sha256": "33baef810939db0af57f7279633eb9aebda5effc73eef1e177e4e0aaeffc60b6",
+      "source_archive": "https://codeload.github.com/redistimeseries/redistimeseries/tar.gz/5d7c61c9f861b5cb83989463595c2c9f6b2bfe63",
+      "binding": "Declared by Redis core Makefile; exact image binary/build flags not established"
+    }
+  ],
+  "os_binary_locks": [
+    "deploy/images/gitops-controllers/dependencies.lock.json",
+    "deploy/images/validation/packages.lock.json"
+  ],
+  "mandatory_build_materials": [
+    "deploy/images/gitops-controllers/rebuild.sh",
+    "deploy/images/gitops-controllers/validation/run.sh",
+    "deploy/images/gitops-controllers/sources.lock.json",
+    "deploy/images/gitops-controllers/validation/inputs.json",
+    "deploy/images/gitops-controllers/dependencies.lock.json",
+    "deploy/images/gitops-controllers/modules/",
+    "deploy/images/gitops-controllers/validation/argocd/",
+    "deploy/images/gitops-controllers/validation/helm/",
+    "deploy/images/validation/Dockerfile",
+    "deploy/bootstrap/postsync_image.py"
+  ],
+  "external_gaps": [
+    "Exact final controller image filesystem/SBOM and binary-source attestations (PR166 retained summary, not full OCI image)",
+    "Redis module build commit/flags linkage to measured .so digests and optional Intel code disposition",
+    "Complete base and updated OS source packages/build recipes/notices for exact APK/DEB versions",
+    "All shipped Go/JS/Rust dependencies source/notices and Pebble release build/source mapping",
+    "Reviewed public corresponding-source bundle with URL/checksum and binary-image mapping",
+    "Owner-controlled first-package bootstrap; automated guards intentionally reject absent packages"
+  ],
+  "local_build_materials": [
+    {
+      "path": "deploy/bootstrap/postsync_e2e.py",
+      "sha256": "8fbd808efb31eef6c41b2033248b469004067a03fc942cb9059d502d9b18ddfa"
+    },
+    {
+      "path": "deploy/bootstrap/deployment_failure.py",
+      "sha256": "3380be4547ade92db11467000cbd926c9f75ef796fc98768476efee495a92024"
+    },
+    {
+      "path": "deploy/bootstrap/failure_watch.py",
+      "sha256": "9bb65a78794acfaa7c54a7ed7fc1a172cbef281bda78076d13154f3fef008b00"
+    },
+    {
+      "path": "deploy/bootstrap/postsync_image.py",
+      "sha256": "53188005a323cfa46ce39fd6f2995598644b31b8f6683824f668b5a4c7a28cde"
+    },
+    {
+      "path": "deploy/images/validation/Dockerfile",
+      "sha256": "674f915a6074e1701be1c47cdaa0939670e1f6edb415eb2b1fe90d4932661cab"
+    },
+    {
+      "path": "deploy/images/validation/packages.lock.json",
+      "sha256": "640e0546b9d275abefb7af6d116e190e2e72a7754c9cd88f244e6ed23ec6f5ac"
+    },
+    {
+      "path": "deploy/images/gitops-controllers/rebuild.sh",
+      "sha256": "95a6d4e9f17bbde38ae05b8518169cfcc90c103ba63e95900717ec18a8c89708"
+    },
+    {
+      "path": "deploy/images/gitops-controllers/validation/run.sh",
+      "sha256": "8b3264c9204a702022a54bf312fff561ddee59e54cb41bf0edf00bd8117a6cc8"
+    }
+  ],
+  "redis_candidate": {
+    "config_id": "sha256:6f3710bce9916a938ee9c8475deb99964c36dcc7df3b2adcc5170c708db48310",
+    "binaries": {
+      "redis-server": "317eefffd493790c508aa3ffb4043c2c6956bdbbfe229226555ba31f1259129d",
+      "redisbloom.so": "2cc62fa1468d0603fb8c6667cd0ebdfe6e5f99c99a5ccb07fdc041984ac26d48",
+      "redisearch.so": "8c9140e699b60accce4dd36d8517daf0d75ca890e8e9334359b6420951f81d22",
+      "redistimeseries.so": "0a7271ac8a747d0e17104d6b6d91606e781fde4a5916ce44f82e33b11b14142f",
+      "rejson.so": "a08adb3b90fbb8596cf58dc2a260075df69ec0e8ef7be51eff51884b62c32a82"
+    }
+  }
+}

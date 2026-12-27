@@ -8,12 +8,13 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'deploy/images/gitops-controllers'))
 import package_lock
-from mirror_images import identity, private, absent, main_current, NoRedirect
+from mirror_images import identity, public, absent, main_current, NoRedirect
 
 class Response(io.BytesIO):
     def __init__(self, value):super().__init__(json.dumps(value).encode())
@@ -41,16 +42,41 @@ class MirrorPolicyTests(unittest.TestCase):
     def test_advanced_main_cannot_publish(self):
         main_current(self.env,Opener({'object':{'sha':'a'*40}}))
         with self.assertRaises(ValueError):main_current(self.env,Opener({'object':{'sha':'b'*40}}))
-    def test_visibility_must_be_private_and_post_push_must_exist(self):
-        private('argocd','synthetic-only',Opener({'visibility':'private'}))
-        private('argocd','synthetic-only',Opener(http(404)))
-        for response in ({'visibility':'public'},http(401),http(403),http(429)):
-            with self.assertRaises(ValueError):private('argocd','synthetic-only',Opener(response))
-        with self.assertRaises(ValueError):private('argocd','synthetic-only',Opener(http(404)),False)
+    def test_public_visibility_requires_existing_approved_package(self):
+        public('argocd','synthetic-only',Opener({'visibility':'public'}))
+        for response in ({'visibility':'private'},http(404),http(401),http(403),http(429)):
+            with self.assertRaises(ValueError):public('argocd','synthetic-only',Opener(response))
+        with self.assertRaises(ValueError):public('unapproved','synthetic-only',Opener({'visibility':'public'}))
     def test_duplicate_and_auth_failure_are_never_absence(self):
         absent('argocd','mirror-'+'a'*40,'reda253','synthetic-only',Opener({'token':'fixture'},http(404)))
         for response in ({},http(401),http(403),http(429),http(500)):
             with self.assertRaises(ValueError):absent('argocd','mirror-'+'a'*40,'reda253','synthetic-only',Opener({'token':'fixture'},response))
+    def test_redistribution_requires_complete_exact_scope_receipt(self):
+        from mirror_images import redistribution_ready
+        with self.assertRaises(ValueError):
+            redistribution_ready()  # Committed unresolved source obligations block publication.
+        ready = {'packages': ['validation/postsync', 'controllers/argocd', 'controllers/redis',
+                              'controllers/dex', 'controllers/sealed-secrets'],
+                 'status': 'reviewed-ready', 'reviewed_commit': 'a' * 40,
+                 'corresponding_source_url': 'https://example.org/source.tar',
+                 'corresponding_source_sha256': 'b' * 64}
+        with patch('mirror_images.json.loads', return_value=ready):
+            redistribution_ready()
+        for changed in [dict(ready, packages=ready['packages'] + ['api-gateway']),
+                        dict(ready, corresponding_source_sha256=''),
+                        dict(ready, status='pending')]:
+            with patch('mirror_images.json.loads', return_value=changed), self.assertRaises(ValueError):
+                redistribution_ready()
+
+    def test_retained_upstream_license_bytes_match_receipts(self):
+        receipts = json.loads((ROOT / 'third_party/licenses/sources.json').read_text())
+        self.assertTrue({'redis', 'pebble', 'argocd', 'dex', 'sealed-secrets'} <=
+                        {r['component'] for r in receipts})
+        for receipt in receipts:
+            self.assertRegex(receipt['source_ref'], r'^[a-f0-9]{40}$')
+            self.assertEqual(receipt['license_sha256'],
+                             hashlib.sha256((ROOT / receipt['license_file']).read_bytes()).hexdigest())
+
     def test_authenticated_redirect_refused(self):
         with self.assertRaises(ValueError):NoRedirect().redirect_request(None,None,None,None,None,None)
     def test_workflow_manual_minimal_permissions_and_pre_post_scans(self):
@@ -64,7 +90,7 @@ class MirrorPolicyTests(unittest.TestCase):
         self.assertLess(text.index('Require all four pre-publication'),text.index('docker push'))
         self.assertLess(text.index('mirror_images.py preflight'),text.index('docker push'))
         self.assertIn('mirror-$GITHUB_SHA',text)
-        self.assertIn('docker pull "$ref"',text)
+        self.assertIn('docker --config "$RUNNER_TEMP/anonymous-pull" pull "$ref"',text)
         for reference in re.findall(r'uses: ([^ #\n]+)',text):
             if not reference.startswith('./'):self.assertRegex(reference,r'^[\w-]+/[\w-]+@[a-f0-9]{40}$')
 
