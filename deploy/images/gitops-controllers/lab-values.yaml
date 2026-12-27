@@ -1,3 +1,4 @@
+# HISTORICAL ONLY: D69 shared values require verified five-image config-digest receipts.
 # LAB ONLY: locally loaded images; no registry publication is implied.
 # Reuse existing Helm values and chart version 10.17.1; do not install this
 # file into the shared cluster. Preserve existing credentials and hook Jobs.

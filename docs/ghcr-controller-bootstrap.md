@@ -1,5 +1,8 @@
 # Private GHCR bootstrap before controller installation
 
+> **D69 supersedes bootstrap for these five images:** use [local kind delivery](local-kind-controller-delivery.md) with configuration-digest tags and `Never`. Do not create controller GHCR packages or credentials. Existing private application packages retain their own authentication requirements. All redistribution/publication guards remain blocked.
+
+
 This is a reviewed runbook, not authorization to change the shared cluster.
 Do not run these mutation steps until shared-cluster adoption is authorized.
 Keep existing Secrets, PVCs and controllers. Review context explicitly on every

@@ -1,5 +1,8 @@
 # Private controller mirror publication
 
+> **D69 supersedes this publication route:** Reda approved local kind loading for Argo CD, Redis, Dex, Sealed Secrets and PostSync only. Follow [local delivery](local-kind-controller-delivery.md). All redistribution/publication blocks stay intact; application image publication is unchanged. The historical workflow below must not be triggered for this local route.
+
+
 This change extracts the existing P4 controller security rebuilds into
 `.github/workflows/mirror-images.yml`; it does not install controllers or adopt
 shared Kubernetes resources. Reda reviews and merges this PR, then explicitly
