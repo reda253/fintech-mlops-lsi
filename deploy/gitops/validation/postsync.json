@@ -7,7 +7,7 @@
     "annotations": {
       "argocd.argoproj.io/hook": "PostSync",
       "argocd.argoproj.io/hook-delete-policy": "BeforeHookCreation",
-      "fintech.lsi/image-scope": "Isolated validation only; reviewed GHCR digest and pull policy required before shared adoption"
+      "fintech.lsi/image-scope": "D69 local kind only: retain source-hash lab image until reviewed five-image config-digest patches and every-node receipts; Never pull; no adoption authorized"
     }
   },
   "spec": {

@@ -459,3 +459,28 @@ remplace pas une promotion/rollback de bout en bout par Git (D20, `git revert`
 **Approved:** retain `progressDeadlineSeconds: 240` for the existing business Deployments instead of the original specification's 120 seconds. Reda approved this value: Java cold startup may take up to 150 seconds, followed by 10 seconds of stability, so 120 seconds can declare a healthy cold start failed before the expected startup/stability window completes. The 240-second deadline leaves 80 seconds beyond that 160-second window.
 
 This records the team's approved operating requirement; it is not a new benchmark measurement in this PR. Existing manifests already specify 240 seconds, so no Deployment, readiness probe, HPA, security check or business behavior is changed. PostSync and failure detection must use the deployed revision and observed conditions; the 240-second threshold does not itself prove availability or a successful rollback. This amendment supersedes only the 120-second progress-deadline value in §6.8, not the separate shutdown/toleration or experimental requirements.
+
+
+## D69 — Livraison locale kind des cinq images GitOps (accord Reda, 27 décembre 2026)
+
+Reda approuve le remplacement de la publication GHCR d'Argo CD, Redis, Dex,
+Sealed Secrets et PostSync par le chargement d'archives privées dans kind. Cette
+décision concerne uniquement ces cinq images : les digests GHCR, politiques de
+pull et secrets des images applicatives restent inchangés.
+
+Réutiliser les recettes/verrous et preuves validés ; reconstruire Argo une seule
+fois si son export final est absent, uniquement lorsque le budget mémoire le
+permet et sans interrompre l'environnement Compose nécessaire à Hakima. Garder
+l'archive finale privée. Exiger les scans bloquants HIGH/CRITICAL et secrets, des
+tags locaux dérivés du SHA256 de configuration, `imagePullPolicy: Never`, puis
+vérifier ce digest de configuration sur chacun des trois nœuds requis après
+`kind load image-archive`. Un index/manifest digest ou la seule présence d'un tag
+ne remplace pas cette preuve. Aucune substitution par une ancienne image lab.
+
+`redistribution.json` et tous les blocages de publication restent intacts : ce
+choix ne vaut ni autorisation de redistribution publique ni clearance de licence.
+L'adoption partagée reste conditionnée à une sauvegarde récente vérifiée, un
+plan de restauration, la révision Git complète candidate et son Argo diff exact,
+les reçus de tous les nœuds et l'autorisation explicite d'équipe. Aucun chargement,
+déploiement ou sync partagé n'est autorisé par cette décision seule. Voir
+[la procédure locale](local-kind-controller-delivery.md).

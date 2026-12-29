@@ -1,5 +1,10 @@
 # Team GitOps adoption plan (Refs #40)
 
+## Current transport decision - D69
+
+Reda approved local kind delivery for Argo CD, Redis, Dex, Sealed Secrets and PostSync only. Follow [local delivery](local-kind-controller-delivery.md): fresh blocking scans, private archives, configuration-digest tags, `Never` and verification on all three nodes. Historical GHCR controller/PostSync prerequisites below are superseded; application image policies and Secrets are unchanged. The final corrected Argo export and reviewed generated patches are still required: never deploy old lab images. Keep redistribution/publication blocks and the suspended watcher. Shared adoption still needs a recent verified backup/restore plan, full candidate Git SHA, its exact rendered/live Argo diff, all node receipts and explicit team authorization. This PR authorizes no load, sync or resource adoption.
+
+
 This is a candidate for manual adoption, not a deployment instruction.
 The team-release overlay pins the eight application images from GHCR run
 43243659942, attempt 1, source 64b1d7d. The Git revision containing the
