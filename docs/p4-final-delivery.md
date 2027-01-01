@@ -40,8 +40,8 @@ reported two HIGH and three MODERATE findings. The other 15 checks passed.
   PostSync used signed Alpine sqlite-libs 3.54.1-r2 to address
   CVE-2026-154739 and CVE-2026-154740. Trivy 0.70.0 found zero HIGH/CRITICAL
   vulnerabilities and zero secrets on the private archive. Its configuration
-  SHA256 was `a0e32c30d44cab527dd4696e600e4f755919aa1efdc4c73ee5aa13ab9b21ac4a`.
-  Archive SHA256 was `27e1eb29031f7a52a1d3039dbd21ae8497a7f1d69b68220b8290a016d424c9c5`.
+  SHA256 was `916286ee1ae98b74c381b881a95489ef745daf610b95c3aae877a4e296bc532b`.
+  Archive SHA256 was `71ba76a8f36aea15bc70b8cc5fdf2dcd865ede9ff0d4b19a3aee63f85fc882e8`.
   Refresh scans within 24 hours of node verification.
 - **#41 and #42.** [Lab recovery and D24](p4-d24-validation-report.md) and
   [HA](p4-delivery-validation-20261216.md) cover isolated fixtures. Actual
@@ -55,11 +55,11 @@ reported two HIGH and three MODERATE findings. The other 15 checks passed.
   actual campaign results alongside these operating instructions.
 
 The three kind nodes and both labs were stopped. Windows had 2.65 GiB free
-and Docker reported 7.60 GiB total. After Hakima confirms independence and
-the operator approves the transition, record the exact Compose container IDs,
-stop only the validation stack, then apply the proposed 10 GiB WSL limit
-and 2 GiB swap with a separately approved restart. Verify memory before
-starting the existing nodes. Retain the original settings for recovery.
+and Docker reported 7.60 GiB total. After the authorized transition, all 11 Compose containers were stopped.
+WSL now uses a 10 GiB limit and 2 GiB swap. Docker retained all 143 container
+IDs, 103 image entries and 25 volumes. The guest reported 8.85 GiB available
+while Windows reported 1,107 MiB available. The Argo recipe can allocate
+8 GiB for the UI alone. Recheck host headroom before the single rebuild.
 The previous request estimate was 7,328 MiB, rising to 7,712 MiB with one
 surge. Measure actual overhead before admitting experiments.
 
