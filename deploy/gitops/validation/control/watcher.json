@@ -163,7 +163,7 @@
                 "containers": [
                   {
                     "name": "watch",
-                    "image": "fintech-p4-validation:sha256-89f9dfb3af6be84867c714399fb4cbca11258499bc5b21d786770144de77aa83",
+                    "image": "fintech-p4-validation:sha256-1c72c957e05dd84ee00e48d3c2378375b64e724ae02a674c099b184a182ec51c",
                     "command": [
                       "python",
                       "failure_watch.py"

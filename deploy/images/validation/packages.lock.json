@@ -62,10 +62,10 @@
       "sha256": "e142255d0fa397f14318996bc10378093dcc069dc3dd1b6818c8f28a789c21da"
     },
     {
-      "filename": "sqlite-libs-3.54.1-r1.apk",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/sqlite-libs-3.54.1-r1.apk",
-      "size": 891645,
-      "sha256": "62a785ac27234323eff314f85dde8ab5f90b5a85874d7823e796707a77b209e5"
+      "filename": "sqlite-libs-3.54.1-r2.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/sqlite-libs-3.54.1-r2.apk",
+      "size": 892013,
+      "sha256": "93d16d4a173b7aedc8942e3601a097ecab66968d51ab6b7155e9e5052836f64e"
     },
     {
       "filename": "ssl_client-1.37.0-r35.apk",
