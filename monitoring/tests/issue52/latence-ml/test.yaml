@@ -1,0 +1,27 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: latence fictive elevee puis normale
+    interval: 1m
+    input_series:
+      - series: 'ml:inference_latency:p95_1m'
+        values: '0.05 0.06 0.06 0.06 0.06 0.06 0.06 0.04'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HighMlInferenceLatency
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: HighMlInferenceLatency
+        exp_alerts:
+          - exp_labels:
+              application: ml-service
+              severity: warning
+            exp_annotations:
+              summary: "Latence d'inférence ML p95 > 50 ms"
+              description: "Le p95 d'inférence du modèle atteint 60ms depuis 5 minutes."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-06-ml-inference'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md'
+      - eval_time: 7m
+        alertname: HighMlInferenceLatency
+        exp_alerts: []

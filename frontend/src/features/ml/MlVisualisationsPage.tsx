@@ -1,3 +1,4 @@
+import { RealMlVisualisationsPage } from './RealMlPages';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
@@ -70,7 +71,7 @@ function mapCoordToSvg(value: number, min: number, max: number, size: number, pa
   return pad + ((value - min) / span) * (size - pad * 2);
 }
 
-export function MlVisualisationsPage() {
+function DemoMlVisualisationsPage() {
   const [method, setMethod] = useState<MlProjectionMethod>('tsne');
   const [view, setView] = useState<MlProjectionView>('uncertainty');
   const [fraudFilter, setFraudFilter] = useState<'all' | 0 | 1>('all');
@@ -470,4 +471,10 @@ export function MlVisualisationsPage() {
       </section>
     </div>
   );
+}
+
+/** En mode réel, les projections doivent être raccordées sans données simulées de secours. */
+export function MlVisualisationsPage() {
+  if (!config.useMocks) return <RealMlVisualisationsPage />;
+  return <DemoMlVisualisationsPage />;
 }

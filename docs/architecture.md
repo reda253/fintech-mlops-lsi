@@ -76,6 +76,8 @@ stateDiagram-v2
 
 Circuit breaker: opens at 50 % failures over the last 20 calls, stays open 30 s. HTTP pools: max connection lifetime 30 s.
 
+**Overload (§9.5, D71).** Each Spring MVC service runs at most 48 requests at once per pod; the next one gets an immediate `503` Problem Details with `Retry-After: 1`, never a wait. Probes (`/actuator/**`) are not limited. Tomcat (64 threads, bounded queues) is only a safety net behind that limit. HikariCP: 4 connections per pod (6 for transaction and risk) and a 2 s wait for a connection; no connection or no database is a `503` too. All of these are defaults set in `common` and can be overridden per service (`OVERLOAD_MAX_CONCURRENT`, `DB_POOL_SIZE`, `DB_POOL_TIMEOUT_MS`). Traefik retries a request whose pod has just disappeared (D69), but never a `503`.
+
 ## Health rules (§6.7)
 - Liveness never checks a dependency (a DB outage would restart every pod in a loop).
 - Readiness checks the DB only. Never ml-service (risk has a fallback), never RabbitMQ (the outbox buffers).

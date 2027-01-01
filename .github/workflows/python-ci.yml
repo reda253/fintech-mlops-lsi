@@ -37,13 +37,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r ml/requirements.txt -r ml/requirements-dev.txt
           pip install -r ml-service/requirements.txt -r ml-service/requirements-dev.txt
+          pip install -r simulator/requirements.txt -r simulator/requirements-dev.txt
 
       - name: Lint with Ruff
         run: |
-          ruff check ml/ ml-service/
+          ruff check ml/ ml-service/ simulator/
 
       - name: Run ml-service tests
         working-directory: ml-service
+        run: |
+          pytest -v
+
+      - name: Run simulator tests
+        working-directory: simulator
         run: |
           pytest -v
 

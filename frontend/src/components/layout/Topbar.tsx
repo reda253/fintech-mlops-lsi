@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
-import { breadcrumbFor } from '@/app/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { breadcrumbFor, navigationFor, OTHER_ITEMS } from '@/app/navigation';
+import { PATHS } from '@/app/router/paths';
+import { can } from '@/lib/permissions';
 import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/Button';
@@ -19,6 +21,8 @@ interface TopbarProps {
 export function Topbar({ assistantOpen, onToggleAssistant, onOpenDrawer }: TopbarProps) {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [searchError, setSearchError] = useState(false);
   const { unreadNotifications } = useShellCounters();
   const searchRef = useRef<HTMLInputElement>(null);
   const [parent, current] = breadcrumbFor(pathname);
@@ -58,10 +62,25 @@ export function Topbar({ assistantOpen, onToggleAssistant, onOpenDrawer }: Topba
           ref={searchRef}
           type="search"
           className={styles.searchInput}
-          placeholder="Rechercher ou saisir une commande"
-          aria-label="Rechercher ou saisir une commande"
+          placeholder="Rechercher une page"
+          aria-label="Rechercher une page"
+          aria-invalid={searchError}
+          title={searchError ? 'Page introuvable pour ce rôle' : 'Saisir une page puis appuyer sur Entrée'}
+          onChange={() => setSearchError(false)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+            const query = normalize(event.currentTarget.value);
+            if (!query) return;
+            const pages = [...navigationFor(user.role).flatMap((section) => section.items), ...OTHER_ITEMS]
+              .filter((item) => !item.permission || can(user.role, item.permission));
+            const match = pages.find((item) => normalize(item.label) === query) ?? pages.find((item) => normalize(item.label).includes(query));
+            if (match) { navigate(match.to); event.currentTarget.value = ''; setSearchError(false); }
+            else setSearchError(true);
+          }}
         />
         <kbd className={styles.kbd}>Ctrl K</kbd>
+        {searchError && <span role="status" className={styles.searchError}>Page introuvable pour ce rôle</span>}
       </div>
 
       <div className={styles.actions}>
@@ -85,10 +104,11 @@ export function Topbar({ assistantOpen, onToggleAssistant, onOpenDrawer }: Topba
         <button
           type="button"
           className={styles.bell}
-          aria-label={`Notifications, ${unreadNotifications} non lues`}
+          aria-label={unreadNotifications === undefined ? 'Notifications' : `Notifications, ${unreadNotifications} non lues`}
+          onClick={() => navigate(PATHS.notifications)}
         >
           <Icon name="bell" size={18} />
-          {unreadNotifications > 0 && <span className={styles.bellCount}>{unreadNotifications}</span>}
+          {unreadNotifications !== undefined && unreadNotifications > 0 && <span className={styles.bellCount}>{unreadNotifications}</span>}
         </button>
         <span className={styles.avatar} title={user.displayName} aria-label={`Connecté : ${user.displayName}`}>
           {user.initials}

@@ -1,3 +1,5 @@
+import { config } from '@/lib/config';
+import { RealNotificationsPage } from './RealNotificationsPage';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './NotificationsPage.module.css';
@@ -89,7 +91,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
-export function NotificationsPage() {
+function DemoNotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [typeFilter, setTypeFilter] = useState<'Toutes' | NotificationType>('Toutes');
   const [unreadOnly, setUnreadOnly] = useState<boolean>(false);
@@ -342,4 +344,10 @@ export function NotificationsPage() {
       </div>
     </div>
   );
+}
+
+
+export function NotificationsPage() {
+  if (!config.useMocks) return <RealNotificationsPage />;
+  return <DemoNotificationsPage />;
 }

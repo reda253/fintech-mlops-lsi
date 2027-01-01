@@ -41,6 +41,13 @@ class FeedbackScheduler:
 
         return due_items
 
+    def seconds_until_next_due(self, now: float | None = None) -> float:
+        """Seconds until the earliest pending feedback is due (0 if already due)."""
+        if not self._heap:
+            return 0.0
+        current_time = time.time() if now is None else now
+        return max(0.0, self._heap[0][0] - current_time)
+
     @property
     def pending_count(self) -> int:
         return len(self._heap)

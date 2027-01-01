@@ -14,7 +14,7 @@
 
 - **Fonctionnement normal :** Avec $\alpha = 0,05$ (couverture visée $1 - \alpha = 95\,\%$), environ **$\le 2\,\%$** des transactions produisent un ensemble conforme ambigu (`[0, 1]` ou `[]`) et sont orientées vers la file **Smart Review (`/reviews`)**.
 - **`HighMlUncertaintyReviewRate` (> 5 %) :** La part des transactions incertaines dépasse 5 % sur 10 minutes. Le modèle rencontre des transactions inhabituelles (**dérive de données / data drift**) et la file des analystes humains risque de déborder.
-- **`ConformalCoverageDrop` (< 90 %) :** La couverture réelle mesurée à partir des retours analystes et rejets de paiement simulés est tombée à plus de 5 points sous la garantie théorique $1 - \alpha$. L'hypothèse d'échangeabilité de la prédiction conforme est rompue.
+- **`ConformalCoverageDrop` (< 90 %) :** La couverture réelle mesurée par classe (`truth`) à partir des rejets de paiement simulés est tombée à plus de 5 points sous la garantie théorique $1 - \alpha$. L'hypothèse d'échangeabilité de la prédiction conforme est rompue.
 
 ---
 

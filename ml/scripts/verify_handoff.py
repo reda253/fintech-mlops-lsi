@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import io
 import json
@@ -209,7 +210,7 @@ def verify_pyfunc(
     loaded = mlflow.pyfunc.load_model(model_uri)
     results = []
     for name, case in zip(CASE_NAMES, package["cases"], strict=True):
-        frame = pd.DataFrame([case["input"]])
+        frame = pd.DataFrame([copy.deepcopy(case["input"])])
         row = loaded.predict(frame).iloc[0].to_dict()
         _check_served_output(name, case["expected"], row)
         results.append({"case": name, **row})
@@ -219,11 +220,16 @@ def verify_pyfunc(
 def verify_service(base_url: str, package: dict[str, Any]) -> list[dict[str, Any]]:
     import urllib.request
 
+    def _json_default(value: Any) -> Any:
+        if hasattr(value, "item"):
+            return value.item()
+        raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
     results = []
     for name, case in zip(CASE_NAMES, package["cases"], strict=True):
         request = urllib.request.Request(
             f"{base_url.rstrip('/')}/predict",
-            data=json.dumps(case["input"]).encode(),
+            data=json.dumps(case["input"], default=_json_default).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",
         )

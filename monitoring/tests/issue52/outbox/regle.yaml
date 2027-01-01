@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: OutboxBacklogHigh
+        expr: |
+          outbox_pending > 100
+        for: 2m
+        labels:
+          severity: warning
+          application: "{{ $labels.application }}"
+        annotations:
+          summary: "Outbox en retard (outbox_pending > 100)"
+          description: "{{ $value }} événements attendent dans la table transactionnelle outbox depuis 2 minutes."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-05-high-availability"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md"

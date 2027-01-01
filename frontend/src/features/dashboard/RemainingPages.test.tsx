@@ -29,6 +29,21 @@ describe('pages P5 en mode démonstration', () => {
     render(<MemoryRouter><MonitoringPage /></MemoryRouter>);
     expect(screen.getByText(/Aucune métrique de cette page/)).toBeInTheDocument();
   });
+  it('affiche les quatre onglets monitoring en démonstration', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><MonitoringPage /></MemoryRouter>);
+    await user.click(screen.getByRole('button', {name:'Microservices'}));
+    expect(screen.getByRole('heading', {name:'État des microservices'})).toBeInTheDocument();
+    expect(screen.getByText(/ces valeurs et états ne proviennent ni de Prometheus/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name:'Kubernetes'}));
+    expect(screen.getByRole('heading', {name:'État des pods'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name:'Infrastructure'}));
+    expect(screen.getByRole('heading', {name:'Ressources de calcul'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name:'Alertes'}));
+    expect(screen.getByRole('heading', {name:'Alertes techniques'})).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name:'Overview'}));
+    expect(screen.getByRole('heading', {name:'Topologie des services'})).toBeInTheDocument();
+  });
   it('présente les neuf tableaux Grafana', () => {
     render(<MemoryRouter><GrafanaPage /></MemoryRouter>);
     expect(screen.getByRole('heading', {name:'Santé du système'})).toBeInTheDocument();

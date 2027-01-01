@@ -90,6 +90,8 @@ class WorkflowWiringTests(unittest.TestCase):
                 operation = job.find('run: docker build')
                 if operation < 0:
                     operation = job.find('run: python3 -B deploy/bootstrap/docker_build_retry.py')
+                if operation < 0:
+                    operation = job.find('python3 -B deploy/bootstrap/postsync_image.py --build')
                 if name == 'sonar-java':
                     operation = job.index('sh ./mvnw')
                 self.assertGreater(operation, login, (filename, name))

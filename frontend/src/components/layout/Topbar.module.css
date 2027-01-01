@@ -67,3 +67,5 @@
   .search, .role, .simulated { display: none; }
 }
 @media (max-width: 520px) { .assistant span { display: none; } .assistant { padding: 0 11px; } }
+
+.searchError { position:absolute; z-index:30; top:calc(100% + 7px); left:0; padding:8px 12px; border:1px solid #774832; background:#231b18; color:#f4c4ae; border-radius:8px; font-size:12px; white-space:nowrap; }

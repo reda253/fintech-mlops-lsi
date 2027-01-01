@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "packages": [
+    {
+      "filename": "busybox-1.37.0-r35.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r35.apk",
+      "size": 505165,
+      "sha256": "a3b1ce37f7196f6996a01815b530cbabbef2240880d453302b5a6e5bc9f24dc2"
+    },
+    {
+      "filename": "busybox-binsh-1.37.0-r35.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r35.apk",
+      "size": 1567,
+      "sha256": "be137b9cc3e728ce2535d1f32eaeb7700865e7595562c61a2962913e21bf7b6e"
+    },
+    {
+      "filename": "keyutils-libs-1.6.3-r4.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/keyutils-libs-1.6.3-r4.apk",
+      "size": 7635,
+      "sha256": "855c94e6bd750fcd2ca34df29ae3602bc93bb0b4512b56d8f4ecca06919ed1b8"
+    },
+    {
+      "filename": "krb5-conf-1.0-r2.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/krb5-conf-1.0-r2.apk",
+      "size": 1745,
+      "sha256": "28b8e361a1583c04e98c261c3eb05ca7f0c0e80a9984a7c1b3cbfd7b60c86f37"
+    },
+    {
+      "filename": "krb5-libs-1.22.5-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/krb5-libs-1.22.5-r0.apk",
+      "size": 767566,
+      "sha256": "3a900c49c9e56dd4350f53cc8bf906b7d92aaa95b7f7467d677329bce8dd01c5"
+    },
+    {
+      "filename": "libcom_err-1.47.4-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcom_err-1.47.4-r0.apk",
+      "size": 6095,
+      "sha256": "4723d0fb8e286dc6adb54dd3cdaedcd8db54260f75ee778a5acb4c16922c0f52"
+    },
+    {
+      "filename": "libcrypto3-3.5.10-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
+      "size": 1981271,
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817"
+    },
+    {
+      "filename": "libssl3-3.5.10-r0.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
+      "size": 383411,
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4"
+    },
+    {
+      "filename": "libverto-0.3.2-r2.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libverto-0.3.2-r2.apk",
+      "size": 9283,
+      "sha256": "c20d2d8db18fe088c14cf00efa3780c81ff13f0663525df85d25ad44d415cdf5"
+    },
+    {
+      "filename": "musl-1.2.6-r3.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r3.apk",
+      "size": 415466,
+      "sha256": "e142255d0fa397f14318996bc10378093dcc069dc3dd1b6818c8f28a789c21da"
+    },
+    {
+      "filename": "sqlite-libs-3.54.1-r1.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/sqlite-libs-3.54.1-r1.apk",
+      "size": 891645,
+      "sha256": "62a785ac27234323eff314f85dde8ab5f90b5a85874d7823e796707a77b209e5"
+    },
+    {
+      "filename": "ssl_client-1.37.0-r35.apk",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r35.apk",
+      "size": 4685,
+      "sha256": "80d68aab6e9dbab419e3c0b1db4ad09ba3bd383fcb70661508fc2f1a2625bbcf"
+    }
+  ]
+}

@@ -35,6 +35,7 @@ export function Sidebar({ collapsed, drawerOpen, onToggleCollapsed, onCloseDrawe
       <li key={item.to}>
         <NavLink
           to={item.to}
+          onClick={onCloseDrawer}
           className={({ isActive }) => cx(styles.item, isActive && styles.active)}
           title={collapsed ? item.label : undefined}
           aria-label={collapsed ? item.label : undefined}

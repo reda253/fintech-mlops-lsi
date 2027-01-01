@@ -18,7 +18,9 @@ import ma.fintech.risk.domain.Assessment.Subject;
 import ma.fintech.risk.domain.DecisionReason;
 import ma.fintech.risk.domain.RiskDecision;
 import ma.fintech.risk.domain.UncertaintyLevel;
+import ma.fintech.risk.repository.DecisionCounts;
 import ma.fintech.risk.service.AssessmentService.Assessed;
+import ma.fintech.risk.service.AssessmentService.Stats;
 
 /** Bodies of contracts/risk-service.yaml. */
 final class RiskDtos {
@@ -44,6 +46,17 @@ final class RiskDtos {
         Subject toSubject() {
             return new Subject(transactionId, transNum, customerId, transDateTime, amount, category, merchLat,
                     merchLong);
+        }
+    }
+
+    /** {@code Stats}. Rates are fractions of {@code total}, 0 when it is 0. */
+    record StatsResponse(Instant from, Instant to, long total, long approved, long review, long blocked,
+                         double approvalRate, double reviewRate, double blockRate, long openReviews) {
+
+        static StatsResponse of(Stats stats) {
+            DecisionCounts c = stats.counts();
+            return new StatsResponse(stats.from(), stats.to(), c.total(), c.approved(), c.review(), c.blocked(),
+                    stats.rate(c.approved()), stats.rate(c.review()), stats.rate(c.blocked()), stats.openReviews());
         }
     }
 

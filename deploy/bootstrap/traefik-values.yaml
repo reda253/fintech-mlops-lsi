@@ -19,6 +19,10 @@ ports:
   websecure:
     port: 8443
     hostPort: 443
+    http:
+      # §9.6 C3, D69: retry on the other pod when the chosen one has just disappeared.
+      middlewares:
+        - traefik-api-retry@kubernetescrd
 
 service:
   type: ClusterIP
@@ -31,6 +35,21 @@ providers:
 
 gateway:
   enabled: false
+
+# D69: Traefik retries only on network errors (connection refused or reset,
+# pod gone), never after a response, so a 503 from an overloaded service is
+# not retried. 2 attempts = the original request + 1 retry. Safe because
+# POST /api/v1/transactions is idempotent on transNum (§3.4).
+extraObjects:
+  - apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      name: api-retry
+      namespace: traefik
+    spec:
+      retry:
+        attempts: 2
+        initialInterval: 100ms
 
 resources:
   requests:

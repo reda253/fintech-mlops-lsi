@@ -1,3 +1,5 @@
+import { RealSmartReviewPage } from './RealSmartReviewPage';
+import { config } from '@/lib/config';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './SmartReviewPage.module.css';
@@ -169,7 +171,7 @@ function formatMoney(n: number) {
   return `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202f|\u00a0/g, ' ')} USD`;
 }
 
-export function SmartReviewPage() {
+function DemoSmartReviewPage() {
   const [statusFilter, setStatusFilter] = useState<ReviewStatus>('OUVERTE');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [pageSize, setPageSize] = useState<number>(6);
@@ -493,4 +495,9 @@ export function SmartReviewPage() {
       </section>
     </div>
   );
+}
+
+export function SmartReviewPage() {
+  if (!config.useMocks) return <RealSmartReviewPage />;
+  return <DemoSmartReviewPage />;
 }

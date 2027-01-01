@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: HighMlInferenceLatency
+        expr: |
+          ml:inference_latency:p95_1m > 0.050
+        for: 5m
+        labels:
+          severity: warning
+          application: ml-service
+        annotations:
+          summary: "Latence d'inférence ML p95 > 50 ms"
+          description: "Le p95 d'inférence du modèle atteint {{ $value | humanizeDuration }} depuis 5 minutes."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-06-ml-inference"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md"

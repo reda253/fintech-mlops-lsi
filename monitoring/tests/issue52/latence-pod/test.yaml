@@ -1,0 +1,53 @@
+rule_files:
+  - regles.yaml
+evaluation_interval: 1m
+tests:
+  - name: latence fictive au dessus de deux secondes puis retablie
+    interval: 1m
+    input_series:
+      - series: 'app:http_latency:p95_1m{application="api-gateway"}'
+        values: '1 3 3 3 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighGatewayResponseLatency
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: HighGatewayResponseLatency
+        exp_alerts:
+          - exp_labels:
+              application: api-gateway
+              severity: warning
+            exp_annotations:
+              summary: 'Temps de réponse p95 > 2 s sur api-gateway'
+              description: 'Le p95 de latence HTTP sur api-gateway atteint 3s (seuil SLA : 2 s).'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-02-microservices-red'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md'
+      - eval_time: 4m
+        alertname: HighGatewayResponseLatency
+        exp_alerts: []
+  - name: pod fictif non pret puis retabli
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_ready{namespace="fintech",pod="pod-test",condition="true"}'
+        values: '1 0 0 1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: KubernetesPodCrashOrNotReady
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: KubernetesPodCrashOrNotReady
+        exp_alerts:
+          - exp_labels:
+              application: pod-test
+              condition: 'true'
+              namespace: fintech
+              pod: pod-test
+              severity: warning
+            exp_annotations:
+              summary: 'Panne ou redémarrage du pod pod-test (fintech)'
+              description: "Le pod pod-test dans fintech a redémarré ou est non prêt depuis plus d'une minute."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-05-high-availability'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md'
+      - eval_time: 3m
+        alertname: KubernetesPodCrashOrNotReady
+        exp_alerts: []

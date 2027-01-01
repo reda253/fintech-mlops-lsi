@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: KubernetesNodeNotReady
+        expr: |
+          kube_node_status_condition{condition="Ready", status="true"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          application: "{{ $labels.node }}"
+        annotations:
+          summary: "Nœud Kubernetes NotReady ({{ $labels.node }})"
+          description: "Le nœud {{ $labels.node }} est indisponible depuis plus d'une minute."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-03-kubernetes-cluster"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"

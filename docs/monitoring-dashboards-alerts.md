@@ -28,9 +28,9 @@ Fichier : `monitoring/k8s/prometheus-rules.yaml` (`group: fintech.recording.rule
 | `app:http_latency:p95_1m` | 95e percentile de latence HTTP par microservice |
 | `ml:review_rate:10m` | Part des prédictions à incertitude `ELEVEE` (`{0,1}` ou `[]`) sur 10 min |
 | `ml:inference_latency:p95_1m` | 95e percentile du temps d'inférence `ml-service` |
-| `risk:conformal_coverage:30m` | Couverture conforme réelle mesurée sur 30 min par classe |
-| `risk:precision:30m` | Précision réelle du modèle en production sur 30 min |
-| `risk:recall:30m` | Rappel réel du modèle en production sur 30 min |
+| `risk:conformal_coverage:30m` | Couverture conforme réelle mesurée sur 30 min par classe (`truth`) : `risk_conformal_covered_total` / `risk_conformal_evaluated_total`. Sans étiquette reçue, pas de valeur |
+| `risk:precision:30m` | Précision réelle sur 30 min : fraudes parmi les transactions `BLOQUER` (`risk_feedback_total`) |
+| `risk:recall:30m` | Rappel réel sur 30 min : fraudes `BLOQUER` parmi toutes les fraudes ; une fraude en `REVUE` ne compte pas comme détectée |
 
 ---
 

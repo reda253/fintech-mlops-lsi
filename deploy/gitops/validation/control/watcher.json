@@ -163,7 +163,7 @@
                 "containers": [
                   {
                     "name": "watch",
-                    "image": "fintech-p4-validation:REPLACE_WITH_COMMIT_SHA",
+                    "image": "fintech-p4-validation:sha256-89f9dfb3af6be84867c714399fb4cbca11258499bc5b21d786770144de77aa83",
                     "command": [
                       "python",
                       "failure_watch.py"
@@ -199,7 +199,8 @@
                         "mountPath": "/credentials",
                         "readOnly": true
                       }
-                    ]
+                    ],
+                    "imagePullPolicy": "Never"
                   }
                 ],
                 "volumes": [

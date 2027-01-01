@@ -504,3 +504,6 @@
     align-items: flex-start;
   }
 }
+
+/* Surfaces légèrement transparentes ; texte et contrôles restent opaques. */
+.card{background:linear-gradient(145deg,rgba(43,42,43,.78),rgba(13,13,14,.86));backdrop-filter:blur(10px)}

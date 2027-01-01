@@ -1,4 +1,8 @@
-"""Transaction data replayer loading Sparkov test set (§9.3)."""
+"""Transaction data replayer for Sparkov CSV transactions (§9.3).
+
+Replaying traffic is not an evaluation: use a development slice (fraudTrain.csv).
+The frozen final test set is reserved for the single D48 evaluation program.
+"""
 
 from __future__ import annotations
 

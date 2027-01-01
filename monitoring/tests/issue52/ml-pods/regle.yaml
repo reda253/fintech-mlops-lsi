@@ -1,0 +1,16 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: MlModelNotLoaded
+        expr: |
+          kube_deployment_status_replicas_available{namespace="ml", deployment="ml-service"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          application: ml-service
+        annotations:
+          summary: "Modèle ML non chargé (aucun pod ml-service prêt)"
+          description: "Aucun pod ml-service n'a validé sa sonde readiness (/health/ready)."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-06-ml-inference"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"

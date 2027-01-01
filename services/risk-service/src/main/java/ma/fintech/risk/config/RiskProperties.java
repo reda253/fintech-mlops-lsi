@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** {@code risk.*} in application.yml. Every value comes from an env var or a dev default (§3.6). */
 @ConfigurationProperties("risk")
-public record RiskProperties(Clients clients, Breaker circuitBreaker, ProfileCache profileCache) {
+public record RiskProperties(Clients clients, Breaker circuitBreaker, ProfileCache profileCache, Feedback feedback) {
 
     public record Clients(Client customer, Client ml, Duration connectionTimeToLive) {
     }
@@ -20,5 +20,9 @@ public record RiskProperties(Clients clients, Breaker circuitBreaker, ProfileCac
     }
 
     public record ProfileCache(Duration ttl, long maxSize) {
+    }
+
+    /** Label matching job (§5.9). */
+    public record Feedback(long intervalMs, int batchSize) {
     }
 }

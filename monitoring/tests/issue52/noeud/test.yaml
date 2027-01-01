@@ -1,0 +1,30 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: noeud fictif indisponible puis pret
+    interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready",status="true",node="noeud-test"}'
+        values: '1 0 0 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: KubernetesNodeNotReady
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: KubernetesNodeNotReady
+        exp_alerts:
+          - exp_labels:
+              condition: Ready
+              status: 'true'
+              node: noeud-test
+              application: noeud-test
+              severity: critical
+            exp_annotations:
+              summary: 'Nœud Kubernetes NotReady (noeud-test)'
+              description: "Le nœud noeud-test est indisponible depuis plus d'une minute."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-03-kubernetes-cluster'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md'
+      - eval_time: 3m
+        alertname: KubernetesNodeNotReady
+        exp_alerts: []

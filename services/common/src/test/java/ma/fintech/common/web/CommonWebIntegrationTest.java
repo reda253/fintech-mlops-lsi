@@ -161,6 +161,17 @@ class CommonWebIntegrationTest {
                     .andExpect(jsonPath("$.correlationId", matchesPattern(CorrelationId.UUID_PATTERN)));
         }
 
+        /** No connection from the pool: the request was fine and can be sent again (§9.5, D71). */
+        @Test
+        void databaseUnavailableIs503WithRetryAfter() throws Exception {
+            mvc.perform(get("/api/v1/test/db-down").header(HttpHeaders.AUTHORIZATION, "Bearer admin"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string(HttpHeaders.RETRY_AFTER, "1"))
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail", not(containsString("HikariPool"))))
+                    .andExpect(jsonPath("$.correlationId", matchesPattern(CorrelationId.UUID_PATTERN)));
+        }
+
         /** A @Version conflict is the client's problem (reload and retry), not a server error. */
         @Test
         void optimisticLockConflictIs409() throws Exception {

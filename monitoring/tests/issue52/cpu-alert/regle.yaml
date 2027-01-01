@@ -1,0 +1,24 @@
+groups:
+  - name: cpu-test
+    interval: 1m
+    rules:
+      - alert: HighContainerCpuUsage
+        expr: |
+          (
+            sum by (namespace, pod, container) (
+              rate(container_cpu_usage_seconds_total{namespace=~"fintech|ml", container!=""}[2m])
+            )
+            /
+            sum by (namespace, pod, container) (
+              kube_pod_container_resource_limits{namespace=~"fintech|ml", resource="cpu"}
+            )
+          ) > 0.80
+        for: 2m
+        labels:
+          severity: warning
+          application: "{{ $labels.container }}"
+        annotations:
+          summary: "CPU > 80 % sur {{ $labels.pod }} ({{ $labels.namespace }})"
+          description: "Le conteneur {{ $labels.container }} consomme {{ $value | humanizePercentage }} de sa limite CPU depuis plus de 2 minutes (l'HPA à 70 % ne suffit plus)."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-04-load-scalability"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/cpu-high.md"

@@ -1,0 +1,28 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: message fictif en dlq puis disparition
+    interval: 1m
+    input_series:
+      - series: 'rabbitmq_queue_messages{queue="test-dlq"}'
+        values: '0 1 1 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RabbitMqDlqMessagesPresent
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: RabbitMqDlqMessagesPresent
+        exp_alerts:
+          - exp_labels:
+              queue: test-dlq
+              application: rabbitmq
+              severity: warning
+            exp_annotations:
+              summary: 'Messages présents en DLQ RabbitMQ (test-dlq)'
+              description: 'La file Dead-Letter test-dlq contient 1 message(s) non traités.'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-09-errors-alerts'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/platform-ha-outbox-dlq.md'
+      - eval_time: 3m
+        alertname: RabbitMqDlqMessagesPresent
+        exp_alerts: []

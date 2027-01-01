@@ -1,0 +1,8 @@
+{
+  "packages": ["validation/postsync", "controllers/argocd", "controllers/redis", "controllers/dex", "controllers/sealed-secrets"],
+  "status": "blocked-corresponding-source-and-notices",
+  "reviewed_commit": null,
+  "corresponding_source_url": null,
+  "corresponding_source_sha256": null,
+  "reason": "GPL/AGPL/LGPL system and embedded binary distribution needs complete source/notices receipt; visibility approval alone is insufficient"
+}

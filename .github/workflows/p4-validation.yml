@@ -1,9 +1,22 @@
 name: P4 validation image
 on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: Publish the tested PostSync image publicly from main (Reda only)
+        type: boolean
+        required: true
+        default: false
   pull_request:
     paths:
       - 'deploy/images/validation/**'
       - 'deploy/bootstrap/postsync_e2e.py'
+      - 'deploy/bootstrap/postsync_image.py'
+      - 'deploy/bootstrap/postsync_publish.py'
+      - 'deploy/bootstrap/mirror_images.py'
+      - 'deploy/images/gitops-controllers/redistribution.json'
+      - 'THIRD_PARTY_LICENSES.md'
+      - 'deploy/bootstrap/test_postsync*.py'
       - 'deploy/bootstrap/deployment_failure.py'
       - 'deploy/bootstrap/failure_watch.py'
       - 'deploy/bootstrap/ha_runtime_ci.py'
@@ -18,20 +31,30 @@ on:
       - 'deploy/network/**'
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 concurrency:
-  group: p4-validation-${{ github.event.pull_request.number || github.ref }}
+  group: p4-validation-${{ github.event.pull_request.number || 'publication' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ha-runtime:
+    if: github.event_name == 'pull_request'
     name: Isolated two-worker HA runtime
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Enforce confirmed main-only publication
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B deploy/bootstrap/postsync_publish.py guard
       - name: Authenticate Docker Hub pulls (read-only)
         uses: ./.github/actions/setup-dockerhub
         with:
@@ -112,31 +135,87 @@ jobs:
         if: always()
         run: kind delete cluster --name fintech-ha-ci
   validation-image:
-    runs-on: ubuntu-latest
+    name: Build and scan PostSync image
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Enforce confirmed main-only publication
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B deploy/bootstrap/postsync_publish.py guard
       - name: Authenticate Docker Hub pulls (read-only)
         uses: ./.github/actions/setup-dockerhub
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Ruff checks for PostSync implementation
+        run: |
+          python -m pip install ruff==0.6.9
+          ruff check --select F deploy/bootstrap/postsync_image.py deploy/bootstrap/test_postsync_image.py deploy/bootstrap/test_postsync_http.py deploy/bootstrap/postsync_publish.py deploy/bootstrap/test_postsync_publish.py
+      - name: Verify publication guards without registry writes
+        run: |
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_publish.py -v
+          python3 -B -m unittest discover -s deploy/bootstrap -p test_mirror_images.py -v
+      - name: Verify frozen image inputs and corruption rejection
+        run: python3 -B -m unittest discover -s deploy/bootstrap -p test_postsync_image.py -v
       - name: Build the non-root validation image
         env:
           VCS_REF: ${{ github.event.pull_request.head.sha }}
-        run: docker build --build-arg VCS_REF="$VCS_REF" -f deploy/images/validation/Dockerfile -t fintech-p4-validation:ci .
-      - name: Scan the final validation image
-        uses: aquasecurity/trivy-action@v0.36.0
+        run: |
+          python3 -B deploy/bootstrap/postsync_image.py --build --receipt "$RUNNER_TEMP/postsync-image.json"
+          python3 -c 'import json,os; r=json.load(open(os.environ["RUNNER_TEMP"]+"/postsync-image.json")); print("POSTSYNC_IMAGE="+r["image"])' >> "$GITHUB_ENV"
+      - name: Verify real HTTP client against isolated loopback business fixtures
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --mount "type=bind,source=$PWD/deploy/bootstrap,target=/tests,readonly" \
+            -e PYTHONPATH=/validation --entrypoint python "$POSTSYNC_IMAGE" \
+            -B -m unittest discover -s /tests -p 'test_postsync_[eh]*.py' -v
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
         with:
-          scan-type: image
-          image-ref: fintech-p4-validation:ci
-          severity: HIGH,CRITICAL
-          scanners: vuln,secret
-          exit-code: '1'
+          version: v0.70.0
+          cache: true
+      - name: Block vulnerable images and all secret findings before publication
+        run: |
+          mkdir -p "$RUNNER_TEMP/postsync-scans"
+          trivy image "$POSTSYNC_IMAGE" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+            --format json --output "$RUNNER_TEMP/postsync-scans/pre-vuln.json"
+          trivy image "$POSTSYNC_IMAGE" --scanners secret --exit-code 1 \
+            --format json --output "$RUNNER_TEMP/postsync-scans/pre-secret.json"
+      - name: Retain sanitized pre-scan evidence on success or failure
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/postsync-scan-evidence"
+          for report in "$RUNNER_TEMP/postsync-scans/"*.json; do
+            if test -f "$report"; then
+              python3 -B deploy/bootstrap/controller_scan_summary.py --input "$report" \
+                --output "$RUNNER_TEMP/postsync-scan-evidence/$(basename "$report")"
+            fi
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postsync-pre-scans-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/postsync-scan-evidence/
+          retention-days: 30
+      - name: Preserve scanned PostSync image and source receipt without publication
+        run: docker save "$POSTSYNC_IMAGE" -o "$RUNNER_TEMP/postsync-image.tar"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: postsync-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/postsync-image.json
+            ${{ runner.temp }}/postsync-image.tar
+          retention-days: 14
       - name: Render final P4 resources for configuration scanning
         run: |
           mkdir -p "$RUNNER_TEMP/p4-manifests"
@@ -152,3 +231,132 @@ jobs:
           scan-ref: ${{ runner.temp }}/p4-manifests
           severity: HIGH,CRITICAL
           exit-code: '1'
+
+  verify-postsync-import:
+    name: Offline PostSync export-import integrity
+    needs: validation-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: postsync-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/postsync-tested
+      - name: Verify actual export and imported config through the publication guard
+        run: |
+          docker info --format '{{json .DriverStatus}}' > "$RUNNER_TEMP/postsync-tested/import-storage.json"
+          docker load -i "$RUNNER_TEMP/postsync-tested/postsync-image.tar"
+          image=$(python3 -c 'import postsync_image; print(postsync_image.identity()["image"])')
+          python3 -B deploy/bootstrap/postsync_publish.py artifact --receipt "$RUNNER_TEMP/postsync-tested/postsync-image.json" --image "$image"
+          docker save "$image" -o "$RUNNER_TEMP/postsync-tested/roundtrip.tar"
+          python3 -c 'import postsync_image,os; from pathlib import Path; print(postsync_image.archive_config_digest(Path(os.environ["RUNNER_TEMP"])/"postsync-tested/roundtrip.tar"))' > "$RUNNER_TEMP/postsync-tested/roundtrip-config.txt"
+          echo 'Real cross-job Docker save/load and strict verify_receipt passed; no registry publication.' >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PYTHONPATH: deploy/bootstrap
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postsync-offline-import-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/postsync-tested/postsync-image.json
+            ${{ runner.temp }}/postsync-tested/import-storage.json
+            ${{ runner.temp }}/postsync-tested/roundtrip-config.txt
+          retention-days: 30
+
+  publish-postsync:
+    name: Publish verified public PostSync image
+    needs: [validation-image, verify-postsync-import]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify owner and unchanged main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B deploy/bootstrap/postsync_publish.py guard
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: postsync-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/postsync-tested
+      - name: Load exactly the tested artifact and verify source/config identity
+        run: |
+          docker load -i "$RUNNER_TEMP/postsync-tested/postsync-image.tar"
+          local_image=$(python3 -c 'import postsync_image; print(postsync_image.identity()["image"])' )
+          echo "LOCAL_POSTSYNC_IMAGE=$local_image" >> "$GITHUB_ENV"
+          echo "PUBLISHED_POSTSYNC_IMAGE=ghcr.io/reda253/fintech-mlops-lsi/validation/postsync:postsync-$GITHUB_SHA" >> "$GITHUB_ENV"
+          python3 -B deploy/bootstrap/postsync_publish.py artifact \
+            --receipt "$RUNNER_TEMP/postsync-tested/postsync-image.json" --image "$local_image"
+        env:
+          PYTHONPATH: deploy/bootstrap
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+        with:
+          version: v0.70.0
+          cache: true
+      - name: Isolate registry credentials to the runner temporary directory
+        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/postsync-docker-auth" >> "$GITHUB_ENV"
+      - name: Authenticate with ephemeral repository token only
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
+      - name: Reject duplicate commit tags and nonpublic or absent packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B deploy/bootstrap/postsync_publish.py preflight
+      - name: Publish once, verify exact digest and config, and scan pulled bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/postsync-receipts" "$RUNNER_TEMP/postsync-post-scans"
+          python3 -B deploy/bootstrap/postsync_publish.py guard
+          docker tag "$LOCAL_POSTSYNC_IMAGE" "$PUBLISHED_POSTSYNC_IMAGE"
+          docker push "$PUBLISHED_POSTSYNC_IMAGE" | tee "$RUNNER_TEMP/postsync-receipts/push.txt"
+          digest=$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size:.*$/\1/p' "$RUNNER_TEMP/postsync-receipts/push.txt")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          ref="${PUBLISHED_POSTSYNC_IMAGE%:*}@$digest"
+          mkdir -p "$RUNNER_TEMP/anonymous-pull"
+          printf '%s\n' '{"auths":{}}' > "$RUNNER_TEMP/anonymous-pull/config.json"
+          docker --config "$RUNNER_TEMP/anonymous-pull" pull "$ref"
+          python3 -B deploy/bootstrap/postsync_publish.py artifact \
+            --receipt "$RUNNER_TEMP/postsync-tested/postsync-image.json" --image "$ref"
+          python3 -B deploy/bootstrap/postsync_publish.py public
+          docker save "$ref" -o "$RUNNER_TEMP/postsync-pulled.tar"
+          trivy image --input "$RUNNER_TEMP/postsync-pulled.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+            --format json --output "$RUNNER_TEMP/postsync-post-scans/post-vuln.json"
+          trivy image --input "$RUNNER_TEMP/postsync-pulled.tar" --scanners secret --exit-code 1 \
+            --format json --output "$RUNNER_TEMP/postsync-post-scans/post-secret.json"
+          printf '%s\n' "$ref" > "$RUNNER_TEMP/postsync-receipts/published-ref.txt"
+          cp "$RUNNER_TEMP/postsync-tested/postsync-image.json" "$RUNNER_TEMP/postsync-receipts/"
+          echo 'PostSync digest pulled and scanned. Manifests unchanged; adoption requires separate review.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Sanitize post-publication scan evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/postsync-receipts"
+          for report in "$RUNNER_TEMP/postsync-post-scans/"*.json; do
+            if test -f "$report"; then
+              python3 -B deploy/bootstrap/controller_scan_summary.py --input "$report" \
+                --output "$RUNNER_TEMP/postsync-receipts/$(basename "$report")"
+            fi
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: postsync-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/postsync-receipts/
+          retention-days: 30
+      - name: Close ephemeral registry session
+        if: always()
+        run: docker logout ghcr.io

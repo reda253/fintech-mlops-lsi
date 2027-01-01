@@ -119,7 +119,7 @@
     {
       "id": 2,
       "title": "Rappel réel en production (fenêtre 30m vs référence 0,930)",
-      "description": "",
+      "description": "Fraudes bloquées automatiquement / toutes les fraudes. Une fraude envoyée en REVUE ne compte pas comme détectée.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -230,14 +230,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(risk_feedback_false_positives_total[30m]) / clamp_min(rate(risk_feedback_total[30m]), 1e-6)"
+          "expr": "sum(rate(risk_feedback_total{decision=\"BLOQUER\", truth=\"0\"}[30m])) / (sum(rate(risk_feedback_total{truth=\"0\"}[30m])) > 0)"
         }
       ]
     },
     {
       "id": 4,
-      "title": "Matrice de confusion glissante (VP, FP, FN, VN)",
-      "description": "",
+      "title": "Matrice de confusion glissante (décision × vérité)",
+      "description": "BLOQUER/1 = VP, BLOQUER/0 = FP, APPROUVER/1 = FN, APPROUVER/0 = VN. REVUE : confié à un analyste.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -289,7 +289,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (outcome) (increase(risk_confusion_matrix_total[30m]))"
+          "expr": "sum by (decision, truth) (increase(risk_feedback_total[30m]))"
         }
       ]
     },

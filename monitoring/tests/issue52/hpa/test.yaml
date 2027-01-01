@@ -1,0 +1,31 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 1m
+tests:
+  - name: hpa atteint son maximum puis redescend
+    interval: 1m
+    input_series:
+      - series: 'kube_horizontalpodautoscaler_status_current_replicas{namespace="fintech",horizontalpodautoscaler="service-test"}'
+        values: '2 3 3 3 3 3 3 2 2'
+      - series: 'kube_horizontalpodautoscaler_spec_max_replicas{namespace="fintech",horizontalpodautoscaler="service-test"}'
+        values: '3x8'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HpaMaxedOut
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: HpaMaxedOut
+        exp_alerts:
+          - exp_labels:
+              namespace: fintech
+              horizontalpodautoscaler: service-test
+              application: service-test
+              severity: warning
+            exp_annotations:
+              summary: 'HPA au maximum pour service-test'
+              description: 'Le nombre de replicas a atteint le plafond max_replicas pendant 5 minutes.'
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-04-load-scalability'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/cpu-high.md'
+      - eval_time: 7m
+        alertname: HpaMaxedOut
+        exp_alerts: []

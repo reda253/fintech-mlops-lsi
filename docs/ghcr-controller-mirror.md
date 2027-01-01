@@ -1,5 +1,8 @@
 # Private controller mirror publication
 
+> **D69 supersedes this publication route:** Reda approved local kind loading for Argo CD, Redis, Dex, Sealed Secrets and PostSync only. Follow [local delivery](local-kind-controller-delivery.md). All redistribution/publication blocks stay intact; application image publication is unchanged. The historical workflow below must not be triggered for this local route.
+
+
 This change extracts the existing P4 controller security rebuilds into
 `.github/workflows/mirror-images.yml`; it does not install controllers or adopt
 shared Kubernetes resources. Reda reviews and merges this PR, then explicitly
@@ -133,3 +136,30 @@ not dispatch a known-failing full rebuild; further corrective rebuilds require
 the user's separate authorization. Shared adoption, private-pull bootstrap and
 capacity/chaos campaigns remain separate authorized operations. No shared
 experiment is required solely to merge code whose activation gates stay closed.
+
+
+## Exact PR #166 Argo evidence and publication checkpoint (26 December)
+
+PR166 HEAD f0c9b50f61a2899f198836946850b3a164e843dc, merge a650cfeb4186ec832ef1d86d8918ef2f852203c4.
+Successful job: https://github.com/reda253/fintech-mlops-lsi/actions/runs/50626162250/job/156214648963
+Artifact controller-rebuild-50626162250-1 (126693 bytes, available when inspected): https://github.com/reda253/fintech-mlops-lsi/actions/runs/50626162250/artifacts/17366451842
+Exact trivy-summary.json: created2026-12-20T12:51:02.327362136Z; image_config_id sha256:6d21e83f65934d8a4fece296f2a083f3c0efe1731de2708d87c6d3c3dad0faf9; vulnerabilities=[], secret_findings=0. scan-status.txt records Trivy exit code0. ui-result.txt confirms UI HTML and referenced local JS/CSS HTTP200. Evidence was downloaded/read, not rebuilt; this does not establish live shared adoption or waive fresh publication scans.
+
+mirror-images.yml inspected at main376fc6853990eb721b2a061064924a104a20ca92 reuses validated Argo/UI tools and locked inputs, requires four blocking pre-push scans, and verifies private digest pulls/config IDs plus post-pull scans. Reda must confirm current reviewed main, package write access, private visibility and conflict-free commit tags, then manually dispatch from main with confirm_publish=true:
+
+```sh
+gh workflow run mirror-images.yml --repo reda253/fintech-mlops-lsi --ref main -f confirm_publish=true
+```
+
+Instruction only: no dispatch performed. Retain controller-mirror-<run>-<attempt> with all four real digest refs and clean post-pull scans. Stop on partial failure; never force an existing tag, make packages public or use a local config ID as a published manifest digest. Adoption needs separate authorization and an exact Git diff.
+
+### Separate application release
+
+publish-images.yml/registry_release.py targets eleven modules: api-gateway, auth-service, customer-service, transaction-service, risk-service, notification-service, audit-service, frontend, ml-service, simulator and postgres. Current team-release source64b1d7d predates recent application/security/JWT changes. Obtain a complete current compatible registry-release.json, reusing existing validated matching-source receipts when available rather than rebuilding just to retag.
+
+The business stack needs reviewed seven-Java/frontend/real-ML digests; simulator stays stopped in campaigns. Postgres publication is not permission to upgrade the existing data instance. The existing application workflow produces the complete eleven-target inventory. RabbitMQ, MLflow and the four controllers are not those application targets and need their separate approved identities. PostSync is published separately by p4-validation.yml after this PR is reviewed and merged. No security threshold or manifest is relaxed by these instructions.
+
+
+## Superseding public policy approved by Reda
+
+Only validation/postsync and controllers/{argocd,redis,dex,sealed-secrets} are approved public. Older private-only instructions above are historical. See ../THIRD_PARTY_LICENSES.md for exact scope, source/notices blockers and first-publication staging procedure. Automated guards require an existing public package and reject404/private/internal; they never change visibility. Public images require no imagePullSecret; other private packages and all database/Git/dispatch/application credentials remain private. Fresh empty Docker client config pulls the published digest anonymously after push, with unchanged content/provenance and security scans. Anonymous validation is PENDING until publication. Redistribution approval/source receipt is a separate blocking guard; public visibility approval alone does not clear GPL/AGPL obligations.

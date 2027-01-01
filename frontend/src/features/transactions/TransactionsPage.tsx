@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PATHS } from '@/app/router/paths';
 import { transactionsApi } from '@/api/transactions';
+import { config } from '@/lib/config';
 import { MOCK_CUSTOMERS } from '@/features/customers/mockCustomers';
 import type { FullTransactionStatus, TransactionItem } from '@/types/transaction';
 import { MOCK_TRANSACTIONS_LIST, MOCK_TRANSACTIONS_TOTAL } from './mockTransactions';
@@ -75,7 +76,7 @@ function ProbabilityCell({ value }: { value: number | null }) {
   );
 }
 
-export function TransactionsPage() {
+function DemoTransactionsPage() {
   const [searchParams] = useSearchParams();
   const initialCustomer = searchParams.get('customerId') ?? 'Tous';
 
@@ -556,4 +557,57 @@ export function TransactionsPage() {
       </div>
     </div>
   );
+}
+
+/** En mode réel, aucun tableau, nom ou compteur de démonstration n'est utilisé. */
+function RealTransactionsPage() {
+  const [params] = useSearchParams();
+  const customerId = params.get('customerId') || undefined;
+  const [status, setStatus] = useState<'Tous' | FullTransactionStatus>('Tous');
+  const [applied, setApplied] = useState<'Tous' | FullTransactionStatus>('Tous');
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState<TransactionItem[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    transactionsApi.list({ customerId, status: applied === 'Tous' ? undefined : applied, page, pageSize: 10 })
+      .then((result) => { if (active) { setItems(result.items); setTotal(result.total); } })
+      .catch(() => { if (active) { setItems([]); setTotal(null); setFailed(true); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [customerId, applied, page]);
+  return <div className={styles.page}>
+    <header className={styles.header}><div><h1 className={styles.title}>Transactions</h1>
+      <p className={styles.subtitle}>{total === null ? 'Nombre indisponible' : `${total.toLocaleString('fr-FR')} transactions`}</p></div>
+      <span className={styles.readonlyBadge}>Consultation seule · pas de création manuelle</span></header>
+    <section className={styles.filterCard}><div className={styles.filterRow}>
+      <label className={styles.selectChip}>Statut <select className={styles.chipSelect} aria-label="Filtrer par statut" value={status} onChange={(event) => setStatus(event.target.value as 'Tous' | FullTransactionStatus)}>
+        {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select></label>
+      <button type="button" onClick={() => { setPage(1); setApplied(status); }}>Appliquer</button>
+      {customerId && <span>Filtre client actif</span>}
+    </div></section>
+    <section className={styles.tableWrap}><table className={styles.table}><thead><tr>
+      <th>Référence</th><th>Date</th><th>Montant</th><th>Catégorie</th><th>Commerçant</th><th>Carte</th><th>Statut</th><th>Détail</th>
+    </tr></thead><tbody>
+      {loading ? <tr><td colSpan={8}>Chargement des transactions…</td></tr> : failed ?
+        <tr><td colSpan={8} role="alert">Impossible de charger les transactions. Réessayez plus tard.</td></tr> :
+        items.length === 0 ? <tr><td colSpan={8}>Aucune transaction disponible.</td></tr> :
+        items.map((item) => <tr key={item.id}><td>{item.transNum}</td><td>{item.transDateTime}</td>
+          <td>{typeof item.amount === 'number' ? item.amount.toLocaleString('fr-FR') : '—'}</td><td>{item.category}</td>
+          <td>{item.merchant}</td><td>•••• {item.cardLast4}</td><td><StatusBadge status={item.status} /></td><td><Link to={PATHS.investigationOf(encodeURIComponent(item.id))}>Consulter</Link></td></tr>)}
+    </tbody></table></section>
+    <nav aria-label="Pagination des transactions">
+      <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={loading || failed || page <= 1}>Précédent</button>
+      <span> Page {page} </span>
+      <button type="button" onClick={() => setPage((value) => value + 1)} disabled={loading || failed || total === null || page * 10 >= total}>Suivant</button>
+    </nav>
+  </div>;
+}
+export function TransactionsPage() {
+  return config.useMocks ? <DemoTransactionsPage /> : <RealTransactionsPage />;
 }

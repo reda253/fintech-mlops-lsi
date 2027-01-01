@@ -4,3 +4,4 @@ ma.fintech.common.security.ResourceServerSecurityAutoConfiguration
 ma.fintech.common.messaging.RabbitTopologyAutoConfiguration
 ma.fintech.common.messaging.IdempotentConsumerAutoConfiguration
 ma.fintech.common.outbox.OutboxAutoConfiguration
+ma.fintech.common.overload.OverloadAutoConfiguration

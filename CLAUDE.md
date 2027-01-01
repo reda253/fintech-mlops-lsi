@@ -55,7 +55,7 @@ transaction, risk, auth → outbox → RabbitMQ `fintech.events` → audit (all)
 
 ## Code conventions (services/)
 
-- Spring Boot **4.1.1**, Spring Cloud **2025.1.3**, Java 21. Boot 4 uses modular starters (`spring-boot-starter-webmvc`, `-flyway`, `-amqp`, `-security-oauth2-resource-server`, and matching `-test` starters). Spring Security 7 changed its DSL: use the official reference docs, not Boot-3-era tutorials (no `WebSecurityConfigurerAdapter`).
+- Spring Boot **4.1.3**, Spring Cloud **2025.1.3**, Java 21. Boot 4 uses modular starters (`spring-boot-starter-webmvc`, `-flyway`, `-amqp`, `-security-oauth2-resource-server`, and matching `-test` starters). Spring Security 7 changed its DSL: use the official reference docs, not Boot-3-era tutorials (no `WebSecurityConfigurerAdapter`).
 - Gateway = reactive (WebFlux). All other services = Spring MVC.
 - Shared plumbing goes in `services/common` (correlation id + MDC, Problem Details handler, resource-server config, event envelope, outbox relay, idempotent consumer, metric tags). Don't duplicate it per service.
 - Package base `ma.fintech.<service>`, with sub-packages `api` (controllers/DTOs), `domain`, `repository`, `service`, `messaging`, `client`, `config`.

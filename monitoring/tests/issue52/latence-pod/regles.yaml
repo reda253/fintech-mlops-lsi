@@ -1,0 +1,30 @@
+groups:
+  - name: latence-pod-test
+    interval: 1m
+    rules:
+      - alert: HighGatewayResponseLatency
+        expr: |
+          app:http_latency:p95_1m{application="api-gateway"} > 2
+        for: 2m
+        labels:
+          severity: warning
+          application: api-gateway
+        annotations:
+          summary: "Temps de réponse p95 > 2 s sur api-gateway"
+          description: "Le p95 de latence HTTP sur api-gateway atteint {{ $value | humanizeDuration }} (seuil SLA : 2 s)."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-02-microservices-red"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/high-latency-and-errors.md"
+      - alert: KubernetesPodCrashOrNotReady
+        expr: |
+          increase(kube_pod_container_status_restarts_total{namespace=~"fintech|ml|data"}[5m]) > 0
+          or
+          kube_pod_status_ready{namespace=~"fintech|ml|data", condition="true"} == 0
+        for: 1m
+        labels:
+          severity: warning
+          application: "{{ $labels.pod }}"
+        annotations:
+          summary: "Panne ou redémarrage du pod {{ $labels.pod }} ({{ $labels.namespace }})"
+          description: "Le pod {{ $labels.pod }} dans {{ $labels.namespace }} a redémarré ou est non prêt depuis plus d'une minute."
+          dashboard_url: "https://grafana.fintech.local/d/fintech-05-high-availability"
+          runbook_url: "https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md"

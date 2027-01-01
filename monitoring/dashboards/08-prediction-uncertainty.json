@@ -407,7 +407,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(risk_analyst_agreement_total[30m]) / clamp_min(rate(risk_reviews_decided_total[30m]), 1e-6)"
+          "expr": "(sum(rate(risk_review_agreement_total{analyst_decision=\"BLOQUEE\", truth=\"1\"}[30m])) + sum(rate(risk_review_agreement_total{analyst_decision=\"APPROUVEE\", truth=\"0\"}[30m]))) / (sum(rate(risk_review_agreement_total[30m])) > 0)"
         }
       ]
     }

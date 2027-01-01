@@ -14,4 +14,6 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     Optional<Review> findByAssessmentId(UUID assessmentId);
 
     Page<Review> findByStatus(ReviewStatus status, Pageable pageable);
+
+    long countByStatus(ReviewStatus status);
 }

@@ -113,6 +113,17 @@ kubectl get pods -n traefik -o wide
 ```
 
 Le pod doit etre Ready sur fintech-control-plane.
+
+Les valeurs ajoutent aussi le middleware `api-retry` (D69, test C3 du §9.6) sur
+l'entrypoint `websecure`. Verifier qu'il est charge :
+
+```cmd
+kubectl get middlewares.traefik.io -n traefik api-retry
+kubectl logs -n traefik deploy/traefik | findstr /i "api-retry error"
+```
+
+Aucune ligne d'erreur ne doit mentionner `api-retry`. Sur un cluster deja
+installe, relancer la commande `helm upgrade --install` ci-dessus suffit.
 Installer l'autorite locale et generer le certificat sur chaque PC :
 
 ```cmd

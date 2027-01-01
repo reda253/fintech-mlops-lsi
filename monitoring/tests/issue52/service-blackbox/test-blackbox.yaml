@@ -1,0 +1,53 @@
+rule_files:
+  - regle.yaml
+evaluation_interval: 30s
+tests:
+  - name: indisponibilite et retour fictifs
+    interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{deployment="gateway-test",namespace="fintech"}'
+        values: '1 0 0 0 1 1'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ServiceUnavailable
+        exp_alerts: []
+      - eval_time: 1m30s
+        alertname: ServiceUnavailable
+        exp_alerts:
+          - exp_labels:
+              application: gateway-test
+              deployment: gateway-test
+              namespace: fintech
+              severity: critical
+            exp_annotations:
+              summary: 'Service indisponible : gateway-test (fintech)'
+              description: "Aucun pod disponible ou sonde HTTP blackbox en échec depuis plus d'une minute."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-01-system-health'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md'
+      - eval_time: 2m
+        alertname: ServiceUnavailable
+        exp_alerts: []
+  - name: sonde blackbox fictive indisponible puis retablie
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="fintech-http-blackbox",instance="frontend-test"}'
+        values: '1 0 0 0 1 1'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ServiceUnavailable
+        exp_alerts: []
+      - eval_time: 1m30s
+        alertname: ServiceUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: frontend-test
+              job: fintech-http-blackbox
+              severity: critical
+            exp_annotations:
+              summary: 'Service indisponible :  ()'
+              description: "Aucun pod disponible ou sonde HTTP blackbox en échec depuis plus d'une minute."
+              dashboard_url: 'https://grafana.fintech.local/d/fintech-01-system-health'
+              runbook_url: 'https://github.com/reda253/fintech-mlops-lsi/blob/main/monitoring/runbooks/pod-crash-and-service-down.md'
+      - eval_time: 2m
+        alertname: ServiceUnavailable
+        exp_alerts: []

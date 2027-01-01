@@ -30,8 +30,8 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_USE_MOCKS: ${FRONTEND_USE_MOCKS:-true}
-        VITE_AUTH_MODE: ${FRONTEND_AUTH_MODE:-demo}
+        VITE_USE_MOCKS: ${FRONTEND_USE_MOCKS:-false}
+        VITE_AUTH_MODE: ${FRONTEND_AUTH_MODE:-jwt}
         VITE_GRAFANA_URL: ${FRONTEND_GRAFANA_URL:-http://localhost:3000}
     image: ${FRONTEND_IMAGE:-fintech-frontend:local-test}
     environment:
