@@ -484,3 +484,21 @@ plan de restauration, la révision Git complète candidate et son Argo diff exac
 les reçus de tous les nœuds et l'autorisation explicite d'équipe. Aucun chargement,
 déploiement ou sync partagé n'est autorisé par cette décision seule. Voir
 [la procédure locale](local-kind-controller-delivery.md).
+
+
+### Exception D69 approuvée par Reda — reconstruction Argo isolée
+
+Reda autorise une reconstruction Argo unique sur un runner GitHub-hosted
+ubuntu-24.04 après vérification des ressources, des verrous et des entrées.
+Scanner les octets de l'archive exportée avec les seuils HIGH/CRITICAL et tous
+les niveaux de secrets. Relever son SHA256 et son digest de configuration.
+Avant tout upload, chiffrer l'archive sur le runner avec la clé publique age
+vérifiée du propriétaire. La clé privée reste exclusivement sur son PC, hors
+du dépôt et avec des permissions restrictives. Vérifier localement un aller-retour
+de chiffrement sur un fichier de test avant le build. Seul le fichier chiffré
+peut être transféré, avec rétention d'un jour. L'archive en clair reste dans le
+répertoire temporaire du runner et doit être exclue de tout artefact.
+Les blocages de redistribution et de publication restent applicables.
+Cette exception autorise le transfert privé chiffré et sa validation locale.
+L'adoption, le chargement partagé, la publication et la fusion conservent leurs
+autorisations distinctes.

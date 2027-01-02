@@ -271,7 +271,7 @@ Suivre l’adresse affichée dans le terminal. Ces commandes ne raccordent pas a
 
 Depuis la racine du dépôt :
 
-
+```bash
 docker compose config --quiet
 ```
 
