@@ -27,6 +27,13 @@ jobs:
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           token: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+      - name: Install verified age and check archive recipient before compilation
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o "$RUNNER_TEMP/age.tgz"
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP" age/age
+          echo "c39d270422c3869894923a4b84a22ea6a894df703b7f420c5b6333f8bab8d30b  deploy/images/gitops-controllers/validation/archive-recipient.txt" | sha256sum -c -
       - name: Rebuild targeted controller binaries and run initial functional tests
         run: bash deploy/images/gitops-controllers/validation/run.sh
       - name: Install isolated kind tools
@@ -99,15 +106,35 @@ jobs:
             echo 'Candidate image not built; no security result.' | tee controller-evidence/scan-status.txt
             exit 1
           fi
-          set +e
-          trivy image --input "$RUNNER_TEMP/controller-validation/argocd.tar" --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 --format json --output "$RUNNER_TEMP/controller-scan.json"
-          result=$?
-          set -e
-          if test -s "$RUNNER_TEMP/controller-scan.json"; then
-            python3 -B deploy/bootstrap/controller_scan_summary.py --input "$RUNNER_TEMP/controller-scan.json" --output controller-evidence/trivy-summary.json
-          fi
-          echo "Trivy exit code: $result" | tee controller-evidence/scan-status.txt
-          exit "$result"
+          trivy image --input "$RUNNER_TEMP/controller-validation/argocd.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output "$RUNNER_TEMP/controller-scan.json"
+          trivy image --input "$RUNNER_TEMP/controller-validation/argocd.tar" --scanners secret --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 --format json --output "$RUNNER_TEMP/controller-secret-scan.json"
+          python3 -B deploy/bootstrap/controller_scan_summary.py --input "$RUNNER_TEMP/controller-scan.json" --output controller-evidence/trivy-summary.json
+          echo 'Both blocking archive scans passed.' > controller-evidence/scan-status.txt
+      - name: Record archive identity and encrypt before upload
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          sys.path.insert(0,'deploy/bootstrap')
+          from postsync_image import archive_config_digest
+          archive=Path(__import__('os').environ['RUNNER_TEMP'])/'controller-validation/argocd.tar'
+          config=archive_config_digest(archive)
+          for name in ('controller-scan.json','controller-secret-scan.json'):
+              report=json.loads((archive.parents[1]/name).read_text())
+              assert report['Metadata']['ImageID']==config, 'Archive/scan identity mismatch'
+          receipt={'archive_sha256':hashlib.file_digest(archive.open('rb'),'sha256').hexdigest(), 'image_config_digest':config, 'recipe_commit':__import__('os').environ['GITHUB_SHA']}
+          Path('controller-evidence/archive-receipt.json').write_text(json.dumps(receipt,indent=2))
+          PY
+          "$RUNNER_TEMP/age/age" -R deploy/images/gitops-controllers/validation/archive-recipient.txt -o "$RUNNER_TEMP/argocd.tar.age" "$RUNNER_TEMP/controller-validation/argocd.tar"
+          sha256sum "$RUNNER_TEMP/argocd.tar.age" > controller-evidence/encrypted-archive.sha256
+      - name: Retain encrypted private-delivery archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-argocd-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/argocd.tar.age
+          if-no-files-found: error
+          retention-days: 1
       - name: Retain validation evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -115,4 +142,4 @@ jobs:
           name: controller-rebuild-${{ github.run_id }}-${{ github.run_attempt }}
           path: controller-evidence/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1
