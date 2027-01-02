@@ -7,6 +7,7 @@ mkdir -p "$WORK" "$EVIDENCE" "$WORK/bin"
 exec > >(tee "$EVIDENCE/build.log") 2>&1
 trap 'echo "Build failed at line $LINENO"' ERR
 
+
 python3 - <<'VERIFY'
 import hashlib,json
 from pathlib import Path
@@ -72,6 +73,7 @@ docker run --memory 1800m --memory-swap 1800m --cpus 1   --mount "type=bind,sour
 sudo chown -R "$(id -u):$(id -g)" "$WORK/validated/context" "$WORK/validated/tests-git-lfs.jsonl" "$WORK/validated/tests-kustomize.jsonl"
 cp "$WORK/bin/"* "$WORK/validated/context/bin/"
 docker build --network none -f "$ROOT/deploy/images/gitops-controllers/argocd.Dockerfile" -t argocd-validation:local "$WORK/validated/context"
+
 docker image inspect argocd-validation:local > "$EVIDENCE/image.json"
 sha256sum "$WORK/bin/"* "$WORK/validated/context/bin/git-lfs" "$WORK/validated/context/bin/kustomize" > "$EVIDENCE/binaries.sha256"
 docker run --network none --entrypoint argocd argocd-validation:local version --client | tee "$EVIDENCE/argocd-version.txt"
