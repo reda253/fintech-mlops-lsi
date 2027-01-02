@@ -22,7 +22,7 @@ Plateforme de détection et de pilotage du risque de fraude : services métier, 
 1. [Présentation](#1--présentation)
 2. [Architecture](#2--architecture)
 3. [Organisation du dépôt](#3--organisation-du-dépôt)
-4. [Services et API](#4--services-et-api)
+4. [Architecture microservices](#4--architecture-microservices)
 5. [Interface utilisateur](#5--interface-utilisateur)
 6. [Machine learning](#6--machine-learning)
 7. [MLOps](#7--mlops)
@@ -97,22 +97,188 @@ Les fichiers `docker-compose.*.yml` complètent certains scénarios locaux. Les 
 
 ---
 
-## 4 · Services et API
+## 4 · Architecture microservices
 
-| Service | Responsabilité principale |
-|---|---|
-| **API Gateway** | Point d’entrée, routage et contrôles transverses |
-| **Auth** | Authentification, session et identité |
-| **Customer** | Gestion des clients |
-| **Transaction** | Gestion des transactions |
-| **Risk** | Décisions et suivi du risque |
-| **Notification** | Notifications et événements associés |
-| **Audit** | Traçabilité des actions |
-| **ML service** | Prédiction et informations sur le modèle |
+Le backend prend une décision sur chaque transaction par carte : **approuver**, **bloquer** ou **demander une revue humaine**. Il se compose d’une gateway et de six services Spring Boot (Java 21), qui s’appuient sur `ml-service` (FastAPI) pour la prédiction.
 
-Chaque contrat doit être rapproché de l’implémentation effective avant intégration : une route présente dans un contrat ne garantit pas qu’elle est disponible dans le service déployé.
+Trois principes guident sa conception :
 
-[Liste des contrats](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/contracts) · [Services Java](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/services) · [Service ML](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/ml-service)
+- **Aucune approbation automatique sans le modèle.** En cas de panne, la transaction part en revue ou reste en attente.
+- **La décision est synchrone, le reste est asynchrone.** Les notifications et l’audit ne ralentissent pas la réponse.
+- **Le contrat précède le code.** Les API sont décrites en OpenAPI dans [`contracts/`](contracts/) avant d’être développées (D32).
+
+### 4.1 Services
+
+```mermaid
+flowchart LR
+  client["Frontend / Simulateur"] --> traefik[Traefik] --> gw["api-gateway"]
+  gw --> auth["auth-service"]
+  gw --> customer["customer-service"]
+  gw --> tx["transaction-service"]
+  gw --> risk["risk-service"]
+  gw --> notif["notification-service"]
+  gw --> audit["audit-service"]
+  gw -->|"/api/v1/ml"| ml["ml-service"]
+  tx -->|recherche de la carte| customer
+  tx -->|évaluation| risk
+  risk -->|profil client| customer
+  risk -->|/predict| ml
+  auth -.-> mq[("RabbitMQ")]
+  tx -.-> mq
+  risk -.-> mq
+  mq -.-> audit
+  mq -.-> notif
+  mq -.-> tx
+```
+
+*Traits pleins : appels HTTP synchrones. Pointillés : événements asynchrones.*
+
+| Service | Port | Responsabilité | Schéma PostgreSQL |
+|---|---|---|---|
+| **api-gateway** | 8080 | Point d’entrée unique : routage, validation du JWT, CORS, limitation des tentatives de connexion | – |
+| **auth-service** | 8081 | Comptes, connexion, émission des JWT signés en RS256 | `auth` |
+| **customer-service** | 8082 | Clients, empreinte des cartes, profil utilisé pour le risque | `customer` |
+| **transaction-service** | 8083 | Réception idempotente et cycle de vie des transactions | `transaction` |
+| **risk-service** | 8084 | Politique de décision, revues humaines, labels et statistiques | `risk` |
+| **notification-service** | 8085 | Alertes et diffusion en direct (SSE) | `notification` |
+| **audit-service** | 8086 | Journal des événements en ajout seul | `audit` |
+| **ml-service** | 8000 | Probabilité de fraude, ensemble conforme et incertitude ; ne décide jamais | – |
+
+Le module [`services/common`](services/common/) regroupe le code partagé : identifiant de corrélation, erreurs, sécurité, outbox, consommateur idempotent et protection contre la surcharge.
+
+### 4.2 Parcours d’une transaction
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant S as Simulateur
+  participant T as transaction
+  participant C as customer
+  participant R as risk
+  participant M as ml-service
+  participant Q as RabbitMQ
+  S->>T: POST /api/v1/transactions (via la gateway)
+  T->>C: Recherche du client par numéro de carte
+  T->>T: Enregistrement EN_ATTENTE
+  T->>R: Demande d’évaluation
+  R->>C: Lecture du profil client
+  R->>M: POST /predict
+  M-->>R: Probabilité, ensemble conforme, incertitude, version
+  R->>R: Application de la politique
+  R-->>T: Décision et motif
+  T->>T: Statut et événement dans la même transaction SQL
+  T-->>S: 201 et décision
+  T-)Q: transaction.decided.* (relais outbox)
+```
+
+`risk-service` applique la politique à l’ensemble conforme renvoyé par le modèle :
+
+| Réponse du modèle | Décision | Statut de la transaction | Motif |
+|---|---|---|---|
+| `[0]` : seule la classe légitime est plausible | `APPROUVER` | `APPROUVEE` | `MODELE_CONFIANT` |
+| `[1]` : seule la fraude est plausible | `BLOQUER` | `BLOQUEE` | `MODELE_CONFIANT` |
+| `[0,1]` ou `[]` : modèle incertain | `REVUE` | `EN_REVUE` | `MODELE_INCERTAIN` |
+| Modèle indisponible ou réponse invalide | `REVUE` | `EN_REVUE` | `ML_INDISPONIBLE` |
+| Profil client indisponible et absent du cache | `REVUE` | `EN_REVUE` | `CLIENT_INDISPONIBLE` |
+
+Une transaction `EN_REVUE` devient `APPROUVEE` ou `BLOQUEE` après la décision d’un analyste. Si deux analystes décident en même temps, le second reçoit un `409`.
+
+**Idempotence.** `transNum` identifie chaque transaction. Renvoyer la même requête restitue la transaction déjà enregistrée avec un `200`, sans créer de doublon.
+
+### 4.3 API exposées
+
+Toutes les routes passent par la gateway et exigent un JWT, sauf `login` et `refresh`. Chaque service Java vérifie les rôles de ses propres routes.
+
+| Méthode et route | Usage | Rôles |
+|---|---|---|
+| `POST /api/v1/auth/login`, `/refresh` | Connexion et renouvellement du jeton | Public |
+| `GET /api/v1/auth/me` | Profil de l’utilisateur connecté | Tout utilisateur connecté |
+| `GET`, `POST`, `PUT`, `DELETE /api/v1/auth/users` | Gestion des comptes | ADMIN |
+| `GET /api/v1/customers` | Consultation des clients | ADMIN, ANALYSTE |
+| `POST`, `PUT /api/v1/customers` | Création et modification des clients | ADMIN |
+| `POST /api/v1/transactions` | Soumission d’une transaction | SIMULATEUR |
+| `GET /api/v1/transactions` | Consultation des transactions | ADMIN, ANALYSTE |
+| `GET /api/v1/risk/assessments/{transactionId}`, `/risk/stats` | Détail d’une évaluation, statistiques | ADMIN, ANALYSTE |
+| `GET /api/v1/risk/reviews`, `POST /{id}/decision` | File de revue et décision humaine | ANALYSTE |
+| `POST /api/v1/risk/feedback` | Envoi des vrais labels | SIMULATEUR |
+| `GET /api/v1/notifications`, `/stream`, `PATCH /{id}/read` | Alertes et flux en direct | ADMIN, ANALYSTE |
+| `GET /api/v1/audit` | Recherche dans le journal d’audit | ADMIN |
+| `GET /api/v1/ml/**` | Informations et performances du modèle | Tout utilisateur connecté |
+
+`/internal/**`, `/predict`, `/actuator/**` et le JWKS ne sont jamais routés par la gateway. Les erreurs suivent le format Problem Details (RFC 7807), et l’en-tête `X-Correlation-Id` relie les appels, les journaux et les événements.
+
+Détails : [routes et matrice des rôles](contracts/gateway-routes.md) · [contrats OpenAPI](contracts/).
+
+### 4.4 Événements
+
+| Événement | Producteur | Consommateurs |
+|---|---|---|
+| `transaction.decided.approved` | transaction | audit |
+| `transaction.decided.review`, `transaction.decided.blocked` | transaction | audit, notification |
+| `review.completed` | risk | audit, transaction |
+| `auth.login.succeeded`, `auth.login.failed` | auth | audit |
+
+La livraison est garantie **au moins une fois** :
+
+1. **Outbox transactionnelle (D15).** L’événement est écrit en base dans la même transaction SQL que la donnée métier. Un relais le publie ensuite, avec un passage toutes les 500 ms, et ne le marque publié qu’après confirmation de RabbitMQ. Si RabbitMQ tombe, les événements attendent en base.
+2. **Consommateurs idempotents.** Un événement reçu deux fois n’est traité qu’une fois, grâce à l’unicité de `eventId`.
+3. **File d’échec.** Après trois tentatives, le message est placé dans une file dédiée (DLQ).
+
+Détails : [catalogue des événements](contracts/events.md).
+
+### 4.5 Résilience
+
+| Appel | Délai maximal | Nouvel essai | Disjoncteur | En cas d’échec |
+|---|---|---|---|---|
+| gateway → services | 3 s | Non | Non | `503` |
+| transaction → customer | 500 ms | Non | Non | `503`, rien n’est enregistré ; le client renvoie le même `transNum` |
+| transaction → risk | 2 s | Non | Oui | `202`, statut `EN_ATTENTE`, réévaluation toutes les 30 s |
+| risk → customer | 500 ms | 1 | Oui | Cache de 10 min, sinon `REVUE` |
+| risk → ml-service | 800 ms | 1, si la connexion échoue | Oui | `REVUE` |
+
+- **Disjoncteur :** il s’ouvre à partir de 50 % d’échecs sur les 20 derniers appels, pendant 30 s.
+- **Surcharge (D71) :** chaque pod des services métier traite au plus 48 requêtes à la fois. Au-delà, il répond immédiatement `503` avec `Retry-After: 1`.
+- **Perte d’un pod de la gateway (D69) :** Traefik est configuré pour renvoyer une fois la requête après une erreur réseau, jamais après une réponse HTTP.
+- **Sondes Kubernetes :** la *liveness* ne dépend d’aucun autre composant. La *readiness* des services métier vérifie seulement la base, car les pannes de `ml-service` et de RabbitMQ sont déjà absorbées.
+- **Arrêt progressif :** les requêtes en cours se terminent avant l’arrêt du pod.
+
+### 4.6 Données et sécurité
+
+- **Isolation :** une instance PostgreSQL, avec un schéma et un utilisateur par service. Chaque service gère ses migrations Flyway.
+- **Cartes :** le numéro complet n’est jamais stocké. `customer-service` conserve une empreinte HMAC-SHA256 et les quatre derniers chiffres.
+- **Jetons :** la gateway valide le JWT, puis chaque service Java le valide à nouveau.
+- **Audit en ajout seul (D35) :** l’utilisateur PostgreSQL du service peut insérer et lire, mais pas modifier ni supprimer.
+
+### 4.7 Tests
+
+Résultats sur `main` au commit `422c12a`, le 2 janvier 2027 ([exécution CI](https://github.com/reda253/fintech-mlops-lsi/actions/runs/53295508700)) : **363 tests réussis, aucun échec**. SonarCloud mesure **92,8 % de couverture** (95,3 % des lignes, 84,4 % des branches).
+
+| Module | Tests | Exemples de comportements vérifiés |
+|---|---:|---|
+| common | 54 | Outbox et consommateur idempotent, limite de surcharge |
+| api-gateway | 52 | JWT, routes interdites, délais, limitation des connexions |
+| auth-service | 23 | Connexion, comptes, JWKS |
+| customer-service | 32 | Empreinte des cartes, API clients |
+| transaction-service | 34 | API des transactions, traitement des revues terminées |
+| risk-service | 100 | Politique de décision, appel au modèle, revues, labels |
+| notification-service | 28 | Alertes et flux SSE |
+| audit-service | 40 | Ajout seul, recherche |
+
+Les tests d’intégration utilisent PostgreSQL et RabbitMQ dans Testcontainers ; WireMock simule les services distants. Pour les lancer avec le JDK 21 et Docker :
+
+```bash
+cd services
+./mvnw verify
+```
+
+### 4.8 Limites actuelles
+
+- Les [sept contrôles de bout en bout](e2e-tests/README.md) ont réussi sous Docker Compose avec un modèle simulé. Ils restent à exécuter sur Kubernetes avec le modèle réel.
+- Les expériences de panne C1 à C9 restent à mener, dont l’arrêt de `ml-service` (C4) et de RabbitMQ (C6).
+- PostgreSQL est une instance unique : son arrêt interrompt les services qui en dépendent.
+- La limitation des connexions est comptée par pod de la gateway, et non globalement.
+
+Pour aller plus loin : [synthèse d’architecture](docs/architecture.md) · [décisions](docs/decisions.md) · [spécification complète (PDF)](docs/specs/Architecture_Plateforme_FinTech_MLOps_1.pdf) · [code des services](services/).
 
 ---
 
