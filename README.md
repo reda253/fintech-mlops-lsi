@@ -198,7 +198,7 @@ Les contrôles varient selon le workflow, le déclencheur et le périmètre. Les
 | [`publish-images.yml`](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/.github/workflows/publish-images.yml) | Publication encadrée des images | Manuel |
 | [`rollback.yml`](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/.github/workflows/rollback.yml) | Préparation contrôlée de reprise | Pull request / événement dédié |
 
-[Voir tous les workflows](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/.github/workflows) · [Preuves de livraison P4](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/docs/p4-final-delivery.md)
+[Voir tous les workflows](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/.github/workflows) · [Preuves de livraison P4](docs/p4-final-delivery.md)
 
 ---
 
@@ -306,7 +306,7 @@ Réalisée sur le commit `c3a9ed62`, avant l’intégration des PR `#172` et `#1
 #### Reste à valider
 
 - Rejouer le parcours sur la version actuelle de `main`, décision de revue comprise.
-- Sur `kind` : image E2E, ressources `p4-e2e-*`, Job `PostSync` et transaction `EN_REVUE` pour le modèle réel (en attente d’Omar).
+- Sur `kind` : [chargement local D69](docs/local-kind-controller-delivery.md), ressources `p4-e2e-*`, Job `PostSync` et transaction `EN_REVUE` pour le modèle réel confirmé par Omar (version 1).
 - Campagne de charge et de pannes (`C1` à `C9`, trois répétitions), avec métriques et vidéos.
 
 
@@ -337,7 +337,7 @@ Ouvrir `http://localhost:13001` et laisser le terminal ouvert. Si le port est oc
 
 Les tests isolés, les simulations et les essais sur services réels répondent à des objectifs différents. Leur périmètre et leurs conditions d’exécution sont précisés dans les rapports de référence.
 
-[Tests de bout en bout](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/e2e-tests) · [Tests de charge](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/load-tests/README.md) · [Preuves P4](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/docs/p4-final-delivery.md)
+[Tests de bout en bout](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/e2e-tests) · [Tests de charge](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/load-tests/README.md) · [Preuves P4](docs/p4-final-delivery.md)
 
 ---
 
@@ -369,7 +369,7 @@ Les tests isolés, les simulations et les essais sur services réels répondent 
 |---|---|
 | Architecture et contrats | [Dossier contracts](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/contracts) · [Documentation](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/docs) |
 | Machine learning | [Guide ML](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/ml/README.md) · [Rapport D48](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/docs/d48_results.md) |
-| DevOps | [Livraison P4](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/docs/p4-final-delivery.md) · [Workflows](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/.github/workflows) |
+| DevOps | [Livraison P4](docs/p4-final-delivery.md) · [Workflows](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/.github/workflows) |
 | Observabilité | [Runbooks](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/monitoring/runbooks) · [Tests d’alertes](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/monitoring/tests/issue52) |
 | Frontend | [Dossier frontend](https://github.com/reda253/fintech-mlops-lsi/tree/14143ab/frontend) · [Guide Docker](https://github.com/reda253/fintech-mlops-lsi/blob/14143ab/docs/frontend-docker.md) |
 
