@@ -241,10 +241,10 @@
         "size": 313348
       },
       {
-        "filename": "musl-1.2.6-r3.apk",
-        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r3.apk",
-        "sha256": "e142255d0fa397f14318996bc10378093dcc069dc3dd1b6818c8f28a789c21da",
-        "size": 415466
+        "filename": "musl-1.2.6-r5.apk",
+        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r5.apk",
+        "sha256": "68a66da8e260dfc2b9e9e79ca7dc27a86761f2ef37ce528691e4f703fd8b004a",
+        "size": 415529
       },
       {
         "filename": "musl-dev-1.2.6-r5.apk",
