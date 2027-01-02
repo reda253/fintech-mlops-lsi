@@ -452,13 +452,52 @@ Then repeat the four checks of §3.5. The rollback is complete when
 
 ## 6. Evidence checklist
 
-- [ ] gate report path + SHA-256, the six gate values, and both run ids;
-- [ ] alias before → after, with the `MlflowClient` output;
-- [ ] `/api/v1/ml/model` and `ml_model_info` after the rollout;
-- [ ] the `/predict` case with its `prediction_set`;
-- [ ] probe parity (`max|d|`, `alpha`, thresholds);
-- [ ] D48 approval and the P4/P1 sign-off reference;
-- [ ] rollback rehearsal reference (§2.7) and the reason, if a re-packaging was used.
+Filled from the D68 alias regularisation (21/12/2026, kind `fintech`), not from
+an end-to-end promotion. Live values were re-read on 01/01/2027; D48's final
+test was not re-read. Future promotions must replace these values.
+
+- [x] gate report path + SHA-256, the six gate values, and both run ids:
+  `/home/omar/d48/quality-gates.json`, SHA-256
+  `e500a674608ecb70f5791e34cc83b907a38ce35aba1c2704fd9d179a55f6d51d`;
+  `gate_non_regression`, `gate_coverage`, `gate_coverage_legit`,
+  `gate_coverage_fraud`, `gate_review_rate` and `gate_latency` all `true`;
+  parent D48 run `7438630f60fc4ba78460aecdf0410a8d`, `6_quality_gates`
+  `584ff8d2fe014a24910808e066051797`, `evaluation_run_id`
+  `cbb1cf0f1ca341b6baa59e73d80df489`, v1 registration run
+  `f20ac523af6745c1bc1a3bfbbc81d07c`.
+- [x] alias before → after, with the `MlflowClient` output: before
+  `champion -> 1`, `challenger -> 3`; `champion` was deleted then re-registered
+  on the same v1 (`register_champion --promote-version 1`); after
+  `champion -> 1`, `challenger -> 3`,
+  `promoted_at=2026-12-21T18:27:41.188791+00:00`. v1 tag `status=CHAMPION`;
+  v2 and v3 tag `status=PROVISIONAL`. No ConfigMap change and no rollout (D68).
+- [x] `/api/v1/ml/model` and `ml_model_info` after the rollout: no rollout was
+  needed; live on 01/01/2027 `/api/v1/ml/model` returned `version=1`,
+  `mode=real`, `alpha=0.02`, `algorithm=xgboost-calibrated` and
+  `ml_model_info{name="fraud-detector",version="1"} 1.0`.
+- [x] the `/predict` case with its `prediction_set`: D44 cases `legit -> [0]`,
+  `fraud -> [1]`, `review -> []` with `alpha=0.02`; `/predict` returned
+  `model.name=fraud-detector`, `model.version=1` (parity package SHA-256
+  `4e5669f0…`, joblib `aa1565ca…`). Decisions stay in risk-service: `[0]`
+  APPROUVER, `[1]` BLOQUER, `[]` or `[0,1]` REVUE.
+- [x] probe parity (`max|d|`, `alpha`, thresholds): local, MLflow pyfunc
+  `models:/fraud-detector/1` and service `/predict` agree exactly on all three
+  D44 cases; `alpha=0.02`, `beta=0.05673917595792371`; no re-training or
+  recalibration was done. v1 tags carry `alpha` and `beta`, not separate
+  `threshold_legit`/`threshold_fraud` tags.
+- [x] D48 approval and the P4/P1 sign-off reference: D48 decision and
+  second-measurement agreement (12/11/2026); P1 decision D68 published in #32
+  on 21/12/2026 18:16 UTC (option a), #32 closed 23/12/2026. This was not a
+  promotion, so no separate P4/P1 promotion sign-off applies.
+- [x] rollback rehearsal reference (§2.7) and the reason, if a re-packaging was
+  used: §2.7 smoke rehearsal on `fraud-detector-smoke` (21/11/2026); no
+  production rollback was exercised on `fraud-detector` (D20 rollback is Git
+  revert + rollout), and no re-packaging was used.
+
+Scope reminder: D68 only regularised the alias on the version measured by D48
+and already served (D20). The D48 report keeps `registry_smoke=UNVERIFIED` and
+`promotion_ready=false` as historical fields. No end-to-end promotion or
+production rollback of `fraud-detector` has been exercised.
 
 ## 7. Known environment notes
 
