@@ -40,7 +40,8 @@ Real-time card-fraud risk platform: every transaction is scored by a calibrated 
 8. [Limites éthiques et audit d’équité](#limites-éthiques-et-audit-déquité)
 
 ## 1. Architecture microservices
-_TODO (P1)_
+
+Cette section est rédigée dans le [README principal](README.md#4--architecture-microservices) : services, parcours d’une transaction, API, événements, résilience, sécurité et tests.
 
 ## 2. Machine learning
 
