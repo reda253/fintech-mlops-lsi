@@ -106,33 +106,85 @@ jobs:
             echo 'Candidate image not built; no security result.' | tee controller-evidence/scan-status.txt
             exit 1
           fi
+          set +e
           trivy image --input "$RUNNER_TEMP/controller-validation/argocd.tar" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output "$RUNNER_TEMP/controller-scan.json"
+          vulnerability_status=$?
           trivy image --input "$RUNNER_TEMP/controller-validation/argocd.tar" --scanners secret --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 --format json --output "$RUNNER_TEMP/controller-secret-scan.json"
-          python3 -B deploy/bootstrap/controller_scan_summary.py --input "$RUNNER_TEMP/controller-scan.json" --output controller-evidence/trivy-summary.json
-          echo 'Both blocking archive scans passed.' > controller-evidence/scan-status.txt
-      - name: Record archive identity and encrypt before upload
-        run: |
-          set -euo pipefail
+          secret_status=$?
+          set -e
+          printf 'vulnerability=%s secret=%s\n' "$vulnerability_status" "$secret_status" > controller-evidence/scan-status.txt
+          for scanner in scan secret-scan; do
+            if test -s "$RUNNER_TEMP/controller-$scanner.json"; then
+              python3 -B deploy/bootstrap/controller_scan_summary.py --input "$RUNNER_TEMP/controller-$scanner.json" --output "controller-evidence/trivy-$scanner-summary.json"
+            fi
+          done
           python3 - <<'PY'
-          import hashlib,json,sys
+          import json,os,sys
           from pathlib import Path
           sys.path.insert(0,'deploy/bootstrap')
           from postsync_image import archive_config_digest
-          archive=Path(__import__('os').environ['RUNNER_TEMP'])/'controller-validation/argocd.tar'
-          config=archive_config_digest(archive)
+          root=Path(os.environ['RUNNER_TEMP'])
+          digest=archive_config_digest(root/'controller-validation/argocd.tar')
           for name in ('controller-scan.json','controller-secret-scan.json'):
-              report=json.loads((archive.parents[1]/name).read_text())
-              assert report['Metadata']['ImageID']==config, 'Archive/scan identity mismatch'
-          receipt={'archive_sha256':hashlib.file_digest(archive.open('rb'),'sha256').hexdigest(), 'image_config_digest':config, 'recipe_commit':__import__('os').environ['GITHUB_SHA']}
-          Path('controller-evidence/archive-receipt.json').write_text(json.dumps(receipt,indent=2))
+              assert json.loads((root/name).read_text())['Metadata']['ImageID']==digest, 'Scan/archive configuration mismatch'
           PY
-          "$RUNNER_TEMP/age/age" -R deploy/images/gitops-controllers/validation/archive-recipient.txt -o "$RUNNER_TEMP/argocd.tar.age" "$RUNNER_TEMP/controller-validation/argocd.tar"
-          sha256sum "$RUNNER_TEMP/argocd.tar.age" > controller-evidence/encrypted-archive.sha256
-      - name: Retain encrypted private-delivery archive
+          test "$vulnerability_status" -eq 0 && test "$secret_status" -eq 0
+      - name: Preserve archive identity even on a blocking scan
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'deploy/bootstrap')
+          from postsync_image import archive_config_digest
+          archive=Path(os.environ['RUNNER_TEMP'])/'controller-validation/argocd.tar'
+          if archive.exists():
+              with archive.open('rb') as stream:
+                  digest=hashlib.file_digest(stream,'sha256').hexdigest()
+              receipt={'archive_sha256':digest,'image_config_digest':archive_config_digest(archive),'recipe_commit':os.environ['GITHUB_SHA']}
+              Path('controller-evidence/archive-identity.json').write_text(json.dumps(receipt,indent=2))
+          PY
+      - name: Encrypt quarantine archive and complete scan reports
+        id: quarantine
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,sys,tarfile
+          from pathlib import Path
+          sys.path.insert(0,'deploy/bootstrap')
+          from postsync_image import archive_config_digest
+          root=Path(os.environ['RUNNER_TEMP'])
+          archive=root/'controller-validation/argocd.tar'
+          config=archive_config_digest(archive)
+          with archive.open('rb') as stream:
+              digest=hashlib.file_digest(stream,'sha256').hexdigest()
+          receipt={'archive_sha256':digest,'image_config_digest':config,'recipe_commit':os.environ['GITHUB_SHA'],'quarantine':True,'eligible_for_deployment':False}
+          reports=[]
+          for name in ('controller-scan.json','controller-secret-scan.json'):
+              path=root/name
+              if path.exists():
+                  reports.append(path)
+          receipt['complete_reports_retained']=len(reports)==2
+          receipt['scan_config_matches_archive']=all(json.loads(x.read_text()).get('Metadata',{}).get('ImageID')==config for x in reports) and len(reports)==2
+          Path('controller-evidence/archive-receipt.json').write_text(json.dumps(receipt,indent=2))
+          with tarfile.open(root/'argocd-quarantine.tar','w') as bundle:
+              bundle.add(archive,arcname='argocd.tar')
+              for report in reports:
+                  bundle.add(report,arcname=report.name)
+              for name in ('archive-receipt.json','scan-status.txt'):
+                  path=Path('controller-evidence')/name
+                  if path.exists():
+                      bundle.add(path,arcname=name)
+          PY
+          "$RUNNER_TEMP/age/age" -R deploy/images/gitops-controllers/validation/archive-recipient.txt -o "$RUNNER_TEMP/argocd-quarantine.tar.age" "$RUNNER_TEMP/argocd-quarantine.tar"
+          sha256sum "$RUNNER_TEMP/argocd-quarantine.tar.age" > controller-evidence/encrypted-archive.sha256
+      - name: Retain encrypted quarantine only
+        if: always() && steps.quarantine.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: encrypted-argocd-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/argocd.tar.age
+          name: encrypted-argocd-quarantine-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/argocd-quarantine.tar.age
           if-no-files-found: error
           retention-days: 1
       - name: Retain validation evidence
